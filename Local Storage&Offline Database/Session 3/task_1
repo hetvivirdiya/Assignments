@@ -1,0 +1,86 @@
+1.<p>Create a Flutter project `expense_tracker`, add the `sqflite` dependency in `pubspec.yaml` and run `flutter pub get`. From a State's `initState`, open a database
+file `expense_tracker.db` and run `CREATE TABLE IF NOT EXISTS expenses` with columns `id INTEGER PRIMARY KEY AUTOINCREMENT`, `title TEXT NOT NULL`, `amount REAL NOT 
+NULL`, `category TEXT NOT NULL`, `date TEXT NOT NULL`. Show 'Database ready' and `db.path` on screen. Hint: `getDatabasesPath()` returns a Future; build the file path
+as `'$folder/expense_tracker.db'`.</p>
+
+1. Create the Flutter project
+flutter create expense_tracker
+cd expense_tracker
+
+2. Add dependencies
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.4.2
+  path: ^1.9.1
+
+3.lib/main.dart
+
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+void main() {
+  runApp(MaterialApp(home: MyScreen()));
+}
+
+class MyScreen extends StatefulWidget {
+  @override
+  State<MyScreen> createState() => MyState();
+}
+
+class MyState extends State<MyScreen> {
+  Database? db;
+  String path = '';
+  bool ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    createDB();
+  }
+
+  Future<void> createDB() async {
+    String folder = await getDatabasesPath();
+    path = '$folder/expense_tracker.db';
+
+    db = await openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, v) async {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            date TEXT NOT NULL
+          )
+        ''');
+      },
+    );
+
+    setState(() {
+      ready = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Expense Tracker')),
+      body: Center(
+        child: ready
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('Database ready',
+                      style: TextStyle(fontSize: 22)),
+                  SizedBox(height: 10),
+                  Text(db!.path),
+                ],
+              )
+            : CircularProgressIndicator(),
+      ),
+    );
+  }
+}
