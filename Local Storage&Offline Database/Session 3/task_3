@@ -1,0 +1,140 @@
+3.<p>Finish `expense_tracker` by adding a 'Rows: n' line to each table's Card, counted with `SELECT COUNT(*)`, so both show 'Rows: 0'. Test: run the app three times 
+and do one hot restart; each table must appear exactly once with the same columns. Submit the project folder `expense_tracker`. Hint: `Sqflite.firstIntValue
+(await db.rawQuery('SELECT COUNT(*) FROM $table'))` returns the number directly.</p>
+
+
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+void main() {
+  runApp(MaterialApp(
+    home: SchemaScreen(),
+    debugShowCheckedModeBanner: false,
+  ));
+}
+
+class SchemaScreen extends StatefulWidget {
+  @override
+  State<SchemaScreen> createState() => MyState();
+}
+
+class MyState extends State<SchemaScreen> {
+  Database? db;
+  String path = '';
+  List tables = [];
+  bool ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    createDB();
+  }
+
+  Future<void> createDB() async {
+    String folder = await getDatabasesPath();
+    path = '$folder/expense_tracker.db';
+
+    db = await openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, v) async {
+
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            date TEXT NOT NULL
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE
+          )
+        ''');
+      },
+    );
+
+    // Get table names
+    tables = await db!.rawQuery('''
+      SELECT name FROM sqlite_master
+      WHERE type = 'table'
+      AND name NOT LIKE 'sqlite_%'
+    ''');
+
+    // Get columns and row count
+    for (var t in tables) {
+      String name = t['name'];
+
+      t['columns'] = await db!.rawQuery(
+        'PRAGMA table_info($name)'
+      );
+
+      t['count'] = Sqflite.firstIntValue(
+        await db!.rawQuery('SELECT COUNT(*) FROM $name')
+      ) ?? 0;
+    }
+
+    setState(() {
+      ready = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Expense Tracker'),
+      ),
+
+      body: ready
+          ? ListView(
+              children: [
+                Card(
+                  child: ListTile(
+                    title: Text('Database ready'),
+                    subtitle: Text(db!.path),
+                  ),
+                ),
+
+                ...tables.map((t) => Card(
+                  margin: EdgeInsets.all(10),
+                  child: Padding(
+                    padding: EdgeInsets.all(15),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+
+                        Text(
+                          t['name'],
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        ...t['columns'].map((c) => Text(
+                          '${c['name']} (${c['type']})'
+                        )).toList(),
+
+                        Divider(),
+
+                        Text(
+                          'Rows: ${t['count']}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
+              ],
+            )
+          : Center(child: CircularProgressIndicator()),
+    );
+  }
+}
