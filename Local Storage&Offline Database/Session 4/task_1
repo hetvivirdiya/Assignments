@@ -1,0 +1,76 @@
+1.<p>Create `lib/models/expense.dart` with a class `Expense` holding `int? id`, `title`, `double amount`, `category` and `date` (text such as 2026-11-02), a `toMap()` method 
+and a static `fromMap` method. `toMap()` must leave out `id` when it is null. In `main()`, build an Expense for 'Auto fare', ₹85, 'Travel', convert it to a Map and back, and 
+`print` both to the Debug Console. Hint: Cast with `(map['amount'] as num).toDouble()`.</p>
+
+
+models/expense.dart:--
+
+class Expense {
+  int? id;
+  String title;
+  double amount;
+  String category;
+  String date;
+
+  Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+  });
+
+  // Convert object into Map
+  Map<String, dynamic> toMap() {
+    var map = {
+      "title": title,
+      "amount": amount,
+      "category": category,
+      "date": date,
+    };
+
+    if (id != null) {
+      map["id"] = id!;
+    }
+
+    return map;
+  }
+
+  // Convert Map into object
+  static Expense fromMap(Map<String, dynamic> map) {
+    return Expense(
+      id: map["id"],
+      title: map["title"],
+      amount: (map["amount"] as num).toDouble(),
+      category: map["category"],
+      date: map["date"],
+    );
+  }
+}
+
+main.dart:--
+import 'package:flutter/material.dart';
+import 'models/expense.dart';
+
+void main() {
+  Expense e = Expense(
+    title: "Auto fare",
+    amount: 85,
+    category: "Travel",
+    date: "2026-11-02",
+  );
+
+  var map = e.toMap();
+  print(map);
+
+  Expense e2 = Expense.fromMap(map);
+  print(e2.toMap());
+
+  runApp(MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: Text("Expense Model"),
+      ),
+    ),
+  ));
+}
