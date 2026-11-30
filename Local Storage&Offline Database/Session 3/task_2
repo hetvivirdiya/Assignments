@@ -1,0 +1,127 @@
+2.<p>Add a second table `categories` (`id INTEGER PRIMARY KEY AUTOINCREMENT`, `name TEXT NOT NULL UNIQUE`) and build a `SchemaScreen` showing one Card per table with
+its name and one line per column such as `amount (REAL)`. Read table names from `sqlite_master` and columns with `PRAGMA table_info(table_name)`, both through 
+`db.rawQuery`. Hint: AUTOINCREMENT creates an internal table `sqlite_sequence`; leave it out with `WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`. 
+Constraint: Do not hard-code column names in the screen.</p>
+
+
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+void main() {
+  runApp(MaterialApp(
+    home: SchemaScreen(),
+    debugShowCheckedModeBanner: false,
+  ));
+}
+
+class SchemaScreen extends StatefulWidget {
+  @override
+  State<SchemaScreen> createState() => MyState();
+}
+
+class MyState extends State<SchemaScreen> {
+  Database? db;
+  String path = '';
+  List tables = [];
+  bool ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    createDB();
+  }
+
+  Future<void> createDB() async {
+    String folder = await getDatabasesPath();
+    path = '$folder/expense_tracker.db';
+
+    db = await openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, v) async {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            date TEXT NOT NULL
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE
+          )
+        ''');
+      },
+    );
+
+    // Get table names
+    tables = await db!.rawQuery('''
+      SELECT name FROM sqlite_master
+      WHERE type = 'table'
+      AND name NOT LIKE 'sqlite_%'
+    ''');
+
+    // Get columns of each table
+    for (var t in tables) {
+      String name = t['name'];
+
+      t['columns'] = await db!.rawQuery(
+        'PRAGMA table_info($name)'
+      );
+    }
+
+    setState(() {
+      ready = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Database Schema'),
+      ),
+      body: ready
+          ? ListView(
+              children: [
+                Card(
+                  child: ListTile(
+                    title: Text('Database ready'),
+                    subtitle: Text(db!.path),
+                  ),
+                ),
+
+                // Show tables
+                ...tables.map((t) => Card(
+                  margin: EdgeInsets.all(10),
+                  child: Padding(
+                    padding: EdgeInsets.all(15),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t['name'],
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        // Show column names and types
+                        ...t['columns'].map((c) => Text(
+                          '${c['name']} (${c['type']})'
+                        )).toList(),
+                      ],
+                    ),
+                  ),
+                )),
+              ],
+            )
+          : Center(child: CircularProgressIndicator()),
+    );
+  }
+}
