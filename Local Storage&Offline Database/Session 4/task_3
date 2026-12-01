@@ -1,0 +1,210 @@
+3.<p>Finish by adding a 'Reset database' icon to the Schema screen's AppBar: it closes the open connection, calls `deleteDatabase(path)`, clears the helper's stored `
+_database`, opens a fresh database and refreshes the screen. Test: press it three times; both tables and the `note` column must reappear each time. Submit the
+`expense_tracker` folder. Hint: Read `db.path` before calling `db.close()`.</p>
+
+db_helper.dart:--
+
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart' as path;
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+
+  DatabaseHelper._init();
+
+  Database? _database;
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+
+    _database = await _openDatabase();
+    return _database!;
+  }
+
+  Future<Database> _openDatabase() async {
+    final dbPath = await getDatabasesPath();
+    final fullPath = path.join(dbPath, 'expense_tracker.db');
+
+    return await openDatabase(
+      fullPath,
+      version: 1,
+      onCreate: (db, version) async {
+        // Expenses table
+        await db.execute('''
+          CREATE TABLE expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            note TEXT
+          )
+        ''');
+
+        // Categories table
+        await db.execute('''
+          CREATE TABLE categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL
+          )
+        ''');
+      },
+    );
+  }
+
+  // Get table names and columns
+  Future<Map<String, List<Map<String, dynamic>>>> getSchema() async {
+    final db = await database;
+
+    final tables = await db.rawQuery('''
+      SELECT name FROM sqlite_master
+      WHERE type = 'table'
+      AND name NOT LIKE 'sqlite_%'
+    ''');
+
+    final Map<String, List<Map<String, dynamic>>> schema = {};
+
+    for (final table in tables) {
+      final tableName = table['name'] as String;
+
+      final columns = await db.rawQuery(
+        'PRAGMA table_info("$tableName")',
+      );
+
+      schema[tableName] = columns;
+    }
+
+    return schema;
+  }
+
+  // Reset database
+  Future<void> resetDatabase() async {
+    final db = await database;
+
+    // Hint: read path before closing
+    final path = db.path;
+
+    // Close current connection
+    await db.close();
+
+    // Clear cached database
+    _database = null;
+
+    // Delete existing database
+    await deleteDatabase(path);
+
+    // Open a new database (onCreate will run again)
+    await database;
+  }
+}
+
+schema_screen.dart:--
+
+import 'package:flutter/material.dart';
+import 'db_helper.dart';
+
+class SchemaScreen extends StatefulWidget {
+  const SchemaScreen({super.key});
+
+  @override
+  State<SchemaScreen> createState() => _SchemaScreenState();
+}
+
+class _SchemaScreenState extends State<SchemaScreen> {
+  Map<String, List<Map<String, dynamic>>> schema = {};
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadSchema();
+  }
+
+  // Load database schema
+  Future<void> loadSchema() async {
+    schema = await DatabaseHelper.instance.getSchema();
+    setState(() {
+      loading = false;
+    });
+  }
+
+  // Reset database
+  Future<void> resetDB() async {
+    setState(() {
+      loading = true;
+    });
+
+    await DatabaseHelper.instance.resetDatabase();
+    await loadSchema();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Database Reset!')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Schema'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.restore),
+            onPressed: resetDB,
+          ),
+        ],
+      ),
+
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              children: schema.entries.map((table) {
+                return Card(
+                  child: Column(
+                    children: [
+                      Text(
+                        table.key,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      ...table.value.map((column) {
+                        return ListTile(
+                          title: Text(column['name'].toString()),
+                          subtitle: Text(column['type'].toString()),
+                        );
+                      }),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+}
+
+lib/main.dart:--
+
+import 'package:flutter/material.dart';
+import 'schema_screen.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const ExpenseTrackerApp());
+}
+
+class ExpenseTrackerApp extends StatelessWidget {
+  const ExpenseTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Expense Tracker',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        useMaterial3: true,
+      ),
+      home: const SchemaScreen(),
+    );
+  }
+}
