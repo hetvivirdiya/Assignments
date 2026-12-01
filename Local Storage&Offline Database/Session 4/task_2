@@ -1,0 +1,152 @@
+2.<p>Add versioning: change `version` to 2 and write an `onUpgrade` that adds a `note TEXT` column to `expenses` with `ALTER TABLE`, update `onCreate` so a fresh
+install also gets `note`, and add `String? note` to `Expense`. Test: run once at version 1, then at version 2; the Schema screen must now list `note`. Hint: 
+`onUpgrade` receives `(db, oldVersion, newVersion)`; use `if (oldVersion < 2)`. Constraint: Do not uninstall the app between the two runs.</p>
+
+lib/models/expense.dart:-
+
+class Expense {
+  int? id;
+  String title;
+  double amount;
+  String category;
+  String date;
+  String? note;
+
+  Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+    this.note,
+  });
+
+  Map<String, dynamic> toMap() {
+    var map = {
+      "title": title,
+      "amount": amount,
+      "category": category,
+      "date": date,
+      "note": note,
+    };
+
+    if (id != null) {
+      map["id"] = id!;
+    }
+
+    return map;
+  }
+
+  static Expense fromMap(Map<String, dynamic> map) {
+    return Expense(
+      id: map["id"],
+      title: map["title"],
+      amount: (map["amount"] as num).toDouble(),
+      category: map["category"],
+      date: map["date"],
+      note: map["note"],
+    );
+  }
+}
+
+main.dart:--
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+void main() {
+  runApp(MaterialApp(
+    home: DatabaseScreen(),
+  ));
+}
+
+class DatabaseScreen extends StatefulWidget {
+  @override
+  State<DatabaseScreen> createState() => _DatabaseScreenState();
+}
+
+class _DatabaseScreenState extends State<DatabaseScreen> {
+  Database? db;
+  String result = "";
+
+  @override
+  void initState() {
+    super.initState();
+    openDb();
+  }
+
+  Future<void> openDb() async {
+    String path = join(await getDatabasesPath(), "expense_tracker.db");
+
+    db = await openDatabase(
+      path,
+      version: 2,
+
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            date TEXT NOT NULL,
+            note TEXT
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE
+          )
+        ''');
+      },
+
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE expenses ADD COLUMN note TEXT'
+          );
+        }
+      },
+    );
+
+    showSchema();
+  }
+
+  Future<void> showSchema() async {
+    var tables = await db!.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    );
+
+    String text = "";
+
+    for (var table in tables) {
+      String tableName = table["name"].toString();
+
+      var columns = await db!.rawQuery(
+        "PRAGMA table_info($tableName)"
+      );
+
+      text += "\nTable: $tableName\n";
+
+      for (var column in columns) {
+        text += "${column['name']} (${column['type']})\n";
+      }
+    }
+
+    setState(() {
+      result = text;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text("Database Schema")),
+      body: Center(
+        child: Text(result),
+      ),
+    );
+  }
+}
