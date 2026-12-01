@@ -1,0 +1,169 @@
+4.p>Move your 6.3 database code into `lib/database/database_helper.dart`: a `DatabaseHelper` class with a private constructor, one shared `static final instance`,
+and `Future<Database> get database` that opens `expense_tracker.db` only once. Create `expenses` and `categories` inside `onCreate` with `version: 1`; keep the 
+Schema screen working. Hint: Uninstall the app from the emulator first so `onCreate` runs on a fresh file. Missed 6.3? Start with a project that opens a database and
+creates `expenses`.</p>
+
+database_helper.dart:--
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+class DatabaseHelper {
+
+  // Private constructor
+  DatabaseHelper._privateConstructor();
+
+  // Single shared instance
+  static final DatabaseHelper instance =
+      DatabaseHelper._privateConstructor();
+
+  // Database variable
+  static Database? _database;
+
+  // Open database only once
+  Future<Database> get database async {
+    if (_database != null) {
+      return _database!;
+    }
+
+    _database = await initDatabase();
+    return _database!;
+  }
+
+  // Initialize database
+  Future<Database> initDatabase() async {
+    String dbPath = await getDatabasesPath();
+    String path = join(dbPath, 'expense_tracker.db');
+
+    return await openDatabase(
+      path,
+      version: 1,
+
+      onCreate: (db, version) async {
+
+        // Create expenses table
+        await db.execute('''
+          CREATE TABLE expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT,
+            amount REAL,
+            date TEXT,
+            note TEXT
+          )
+        ''');
+
+        // Create categories table
+        await db.execute('''
+          CREATE TABLE categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT
+          )
+        ''');
+
+      },
+    );
+  }
+
+  // Get database schema
+  Future<Map<String, List<Map<String, dynamic>>>> getSchema() async {
+    final db = await database;
+
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    );
+
+    Map<String, List<Map<String, dynamic>>> schema = {};
+
+    for (var table in tables) {
+      String name = table['name'] as String;
+
+      schema[name] = await db.rawQuery('PRAGMA table_info($name)');
+    }
+
+    return schema;
+  }
+}
+
+schema_screen.dart:--
+import 'package:flutter/material.dart';
+import 'database/database_helper.dart';
+
+class SchemaScreen extends StatefulWidget {
+  const SchemaScreen({super.key});
+
+  @override
+  State<SchemaScreen> createState() => _SchemaScreenState();
+}
+
+class _SchemaScreenState extends State<SchemaScreen> {
+
+  Map<String, List<Map<String, dynamic>>> schema = {};
+
+  @override
+  void initState() {
+    super.initState();
+    loadSchema();
+  }
+
+  Future<void> loadSchema() async {
+    schema = await DatabaseHelper.instance.getSchema();
+
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Schema'),
+      ),
+
+      body: schema.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              children: schema.entries.map((table) {
+                return Card(
+                  child: Column(
+                    children: [
+                      Text(
+                        table.key,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      ...table.value.map((column) {
+                        return ListTile(
+                          title: Text(column['name'].toString()),
+                          subtitle: Text(column['type'].toString()),
+                        );
+                      }),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+}
+
+main.dart:--
+import 'package:flutter/material.dart';
+import 'schema_screen.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: const SchemaScreen(),
+    );
+  }
+}
