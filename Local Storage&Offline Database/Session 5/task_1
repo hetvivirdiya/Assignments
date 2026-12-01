@@ -1,0 +1,209 @@
+1.<p>Add `getExpenses()` to `DatabaseHelper` using `db.query('expenses', orderBy: 'id DESC')` and `Expense.fromMap`, and build `home_screen.dart`: a ListView.builder
+showing title, category, ₹ amount and date, loaded in `initState`, with a floating action button that opens the Add screen. After you return from it, the new row must 
+appear at once. Hint: `initState` cannot be `async`; call a separate `async` method and check `mounted` before `setState`.</p>
+
+models/expense.dart:--
+
+class Expense {
+  final int? id;
+  final String title;
+  final String category;
+  final double amount;
+  final String date;
+
+  Expense({
+    this.id,
+    required this.title,
+    required this.category,
+    required this.amount,
+    required this.date,
+  });
+
+  // Convert object to Map
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'category': category,
+      'amount': amount,
+      'date': date,
+    };
+  }
+
+  // Convert Map to object
+  factory Expense.fromMap(Map<String, dynamic> map) {
+    return Expense(
+      id: map['id'],
+      title: map['title'],
+      category: map['category'],
+      amount: (map['amount'] as num).toDouble(),
+      date: map['date'],
+    );
+  }
+}
+
+database_helper.dart:--
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+import '../models/expense.dart';
+
+class DatabaseHelper {
+  DatabaseHelper._privateConstructor();
+
+  static final DatabaseHelper instance =
+      DatabaseHelper._privateConstructor();
+
+  static Database? _database;
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+
+    String dbPath = await getDatabasesPath();
+    String dbFile = join(dbPath, 'expense_tracker.db');
+
+    _database = await openDatabase(
+      dbFile,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE expenses(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT,
+            category TEXT,
+            amount REAL,
+            date TEXT
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE categories(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT
+          )
+        ''');
+      },
+    );
+
+    return _database!;
+  }
+
+  // Get all expenses
+  Future<List<Expense>> getExpenses() async {
+    final db = await database;
+
+    final result = await db.query(
+      'expenses',
+      orderBy: 'id DESC',
+    );
+
+    return result.map((e) => Expense.fromMap(e)).toList();
+  }
+}
+
+home_screen.dart:--
+import 'package:flutter/material.dart';
+import '../database/database_helper.dart';
+import '../models/expense.dart';
+import 'add_expense_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Expense> expenses = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadExpenses();
+  }
+
+  // Load expenses
+  Future<void> loadExpenses() async {
+    final data = await DatabaseHelper.instance.getExpenses();
+
+    if (!mounted) return;
+
+    setState(() {
+      expenses = data;
+    });
+  }
+
+  // Open Add screen
+  Future<void> openAddScreen() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AddExpenseScreen(),
+      ),
+    );
+
+    loadExpenses();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Expense Tracker'),
+      ),
+
+      body: expenses.isEmpty
+          ? const Center(
+              child: Text('No expenses found'),
+            )
+          : ListView.builder(
+              itemCount: expenses.length,
+              itemBuilder: (context, index) {
+                final expense = expenses[index];
+
+                return Card(
+                  child: ListTile(
+                    title: Text(expense.title),
+
+                    subtitle: Text(
+                      '${expense.category} - ${expense.date}',
+                    ),
+
+                    trailing: Text(
+                      '₹${expense.amount}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
+      floatingActionButton: FloatingActionButton(
+        onPressed: openAddScreen,
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+main.dart:--
+import 'package:flutter/material.dart';
+import 'screens/home_screen.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: const HomeScreen(),
+    );
+  }
+}
