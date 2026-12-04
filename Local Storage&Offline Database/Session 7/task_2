@@ -1,0 +1,446 @@
+2.<p>Wrap the database call in your home screen's load method in try-catch. On failure, show the error text and a Retry button instead of the list. Test: change the 
+table name in `getExpenses` to `expensez` to trigger the error, then fix it, hot reload and press Retry; the list must return. Hint: Missed 6.6? Build the list
+screen with add, edit and delete first. Use `catch (e)` and check `mounted` before `setState`.</p>
+
+
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+// ---------------- APP ----------------
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Expense Tracker',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+        useMaterial3: true,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}
+
+// ---------------- EXPENSE MODEL ----------------
+
+class Expense {
+  final int? id;
+  final String title;
+  final double amount;
+
+  Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'amount': amount,
+    };
+  }
+
+  factory Expense.fromMap(Map<String, dynamic> map) {
+    return Expense(
+      id: map['id'],
+      title: map['title'],
+      amount: (map['amount'] as num).toDouble(),
+    );
+  }
+}
+
+// ---------------- DATABASE ----------------
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, 'expenses.db');
+
+    _database = await openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            amount REAL NOT NULL
+          )
+        ''');
+      },
+    );
+
+    return _database!;
+  }
+
+  // GET EXPENSES
+
+  Future<List<Expense>> getExpenses() async {
+    final db = await database;
+
+    final result = await db.query(
+      'expenses',
+      orderBy: 'id DESC',
+    );
+
+    return result.map((e) => Expense.fromMap(e)).toList();
+  }
+
+  // ADD EXPENSE
+
+  Future<int> addExpense(Expense expense) async {
+    final db = await database;
+
+    return await db.insert(
+      'expenses',
+      expense.toMap(),
+    );
+  }
+
+  // UPDATE EXPENSE
+
+  Future<int> updateExpense(Expense expense) async {
+    final db = await database;
+
+    return await db.update(
+      'expenses',
+      expense.toMap(),
+      where: 'id = ?',
+      whereArgs: [expense.id],
+    );
+  }
+
+  // DELETE EXPENSE
+
+  Future<int> deleteExpense(int id) async {
+    final db = await database;
+
+    return await db.delete(
+      'expenses',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+}
+
+// ---------------- HOME SCREEN ----------------
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Expense> expenses = [];
+
+  String? errorMessage;
+
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadExpenses();
+  }
+
+  // LOAD EXPENSES WITH TRY-CATCH
+
+  Future<void> loadExpenses() async {
+    try {
+      final data =
+          await DatabaseHelper.instance.getExpenses();
+
+      if (!mounted) return;
+
+      setState(() {
+        expenses = data;
+        errorMessage = null;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = e.toString();
+        isLoading = false;
+      });
+    }
+  }
+
+  // ADD / EDIT EXPENSE
+
+  Future<void> showExpenseDialog({Expense? expense}) async {
+    final titleController =
+        TextEditingController(text: expense?.title ?? '');
+
+    final amountController = TextEditingController(
+      text: expense == null ? '' : expense.amount.toString(),
+    );
+
+    final formKey = GlobalKey<FormState>();
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            expense == null ? 'Add Expense' : 'Edit Expense',
+          ),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Expense title',
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Enter title';
+                    }
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: amountController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Amount',
+                  ),
+                  validator: (value) {
+                    if (value == null ||
+                        double.tryParse(value) == null ||
+                        double.parse(value) <= 0) {
+                      return 'Enter a valid amount';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+
+                final newExpense = Expense(
+                  id: expense?.id,
+                  title: titleController.text.trim(),
+                  amount: double.parse(amountController.text),
+                );
+
+                try {
+                  if (expense == null) {
+                    await DatabaseHelper.instance
+                        .addExpense(newExpense);
+                  } else {
+                    await DatabaseHelper.instance
+                        .updateExpense(newExpense);
+                  }
+
+                  if (!mounted) return;
+
+                  Navigator.pop(dialogContext);
+                  await loadExpenses();
+                } catch (e) {
+                  if (!mounted) return;
+
+                  Navigator.pop(dialogContext);
+
+                  setState(() {
+                    errorMessage = e.toString();
+                    isLoading = false;
+                  });
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+
+    titleController.dispose();
+    amountController.dispose();
+  }
+
+  // DELETE EXPENSE
+
+  Future<void> deleteExpense(int id) async {
+    try {
+      await DatabaseHelper.instance.deleteExpense(id);
+      await loadExpenses();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = e.toString();
+        isLoading = false;
+      });
+    }
+  }
+
+  // BUILD EXPENSE LIST
+
+  Widget buildExpenseList() {
+    if (expenses.isEmpty) {
+      return const Center(
+        child: Text(
+          'No expenses yet. Add your first expense!',
+          style: TextStyle(fontSize: 16),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: expenses.length,
+      itemBuilder: (context, index) {
+        final expense = expenses[index];
+
+        return Card(
+          margin: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 6,
+          ),
+          child: ListTile(
+            leading: const CircleAvatar(
+              child: Icon(Icons.currency_rupee),
+            ),
+            title: Text(expense.title),
+            subtitle: Text(
+              '₹${expense.amount.toStringAsFixed(2)}',
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.edit,
+                    color: Colors.blue,
+                  ),
+                  onPressed: () {
+                    showExpenseDialog(expense: expense);
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete,
+                    color: Colors.red,
+                  ),
+                  onPressed: () {
+                    deleteExpense(expense.id!);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // BUILD ERROR SCREEN WITH RETRY
+
+  Widget buildErrorScreen() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline,
+              color: Colors.red,
+              size: 60,
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              'Something went wrong!',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              errorMessage ?? 'Unknown error',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: () {
+                setState(() {
+                  isLoading = true;
+                  errorMessage = null;
+                });
+
+                loadExpenses();
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // MAIN BUILD METHOD
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Expense Tracker'),
+        centerTitle: true,
+      ),
+
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : errorMessage != null
+              ? buildErrorScreen()
+              : buildExpenseList(),
+
+      floatingActionButton: errorMessage == null && !isLoading
+          ? FloatingActionButton(
+              onPressed: () => showExpenseDialog(),
+              child: const Icon(Icons.add),
+            )
+          : null,
+    );
+  }
+}
