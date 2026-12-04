@@ -1,0 +1,270 @@
+4.<p>Finish by adding an 'Add again' button on each saved row. It inserts a new expense with the saved title, amount and category dated today and shows 'Added to
+today' in a SnackBar. Test: save 'Tiffin' at ₹120 and press Add again twice; Home shows two new Tiffin rows dated today and the total header rises by ₹240. 
+Submit `expense_tracker`.</p>
+
+saved_expenses_screen.dart:--
+
+import 'package:flutter/material.dart';
+
+import '../database/database_helper.dart';
+import '../models/expense.dart';
+import '../models/favorite_item.dart';
+
+class SavedExpensesScreen extends StatefulWidget {
+  const SavedExpensesScreen({super.key});
+
+  @override
+  State<SavedExpensesScreen> createState() =>
+      _SavedExpensesScreenState();
+}
+
+class _SavedExpensesScreenState extends State<SavedExpensesScreen> {
+  List<FavoriteItem> savedExpenses = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadSavedExpenses();
+  }
+
+  // Load all saved expenses from the favorites table.
+  Future<void> loadSavedExpenses() async {
+    try {
+      final data = await DatabaseHelper.instance.getFavorites();
+
+      if (!mounted) return;
+
+      setState(() {
+        savedExpenses = data;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error loading saved expenses: $e')),
+      );
+    }
+  }
+
+  // Remove an expense from favorites.
+  Future<void> removeSavedExpense(int expenseId) async {
+    try {
+      await DatabaseHelper.instance.removeFavorite(expenseId);
+
+      if (!mounted) return;
+
+      await loadSavedExpenses();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Removed from saved expenses'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error removing favorite: $e')),
+      );
+    }
+  }
+
+  // Add a new expense using the saved details and today's date.
+  Future<void> addAgain(FavoriteItem item) async {
+    try {
+      final now = DateTime.now();
+
+      final today =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+      final expense = Expense(
+        title: item.title,
+        amount: item.amount,
+        category: item.category,
+        date: today,
+      );
+
+      await DatabaseHelper.instance.addExpense(expense);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Added to today'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error adding expense: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Saved Expenses'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: loadSavedExpenses,
+          ),
+        ],
+      ),
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : savedExpenses.isEmpty
+              ? const Center(
+                  child: Text(
+                    'No saved expenses yet',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: loadSavedExpenses,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: savedExpenses.length,
+                    itemBuilder: (context, index) {
+                      final item = savedExpenses[index];
+
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 8,
+                            horizontal: 12,
+                          ),
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const CircleAvatar(
+                                  child: Icon(Icons.star),
+                                ),
+                                title: Text(
+                                  item.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '₹${item.amount.toStringAsFixed(2)}',
+                                    ),
+                                    Text('Category: ${item.category}'),
+                                    Text('Saved on: ${item.savedOn}'),
+                                  ],
+                                ),
+                                trailing: IconButton(
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.red,
+                                  ),
+                                  tooltip: 'Remove favorite',
+                                  onPressed: () =>
+                                      removeSavedExpense(item.expenseId),
+                                ),
+                              ),
+                              const Divider(),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed: () => addAgain(item),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Add again'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+    );
+  }
+}
+
+expense.dart:--
+
+class Expense {
+  final int? id;
+  final String title;
+  final double amount;
+  final String category;
+  final String date;
+
+  Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'date': date,
+    };
+  }
+
+  factory Expense.fromMap(Map<String, dynamic> map) {
+    return Expense(
+      id: map['id'] as int?,
+      title: map['title'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'] as String,
+      date: map['date'] as String,
+    );
+  }
+}
+
+database_helper.dart:--
+
+Future<int> addExpense(Expense expense) async {
+  final db = await database;
+
+  return await db.insert(
+    'expenses',
+    expense.toMap(),
+  );
+}
+
+Home screen:--
+
+Future<void> openSavedExpenses() async {
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => const SavedExpensesScreen(),
+    ),
+  );
+
+  await loadHomeData();
+}
