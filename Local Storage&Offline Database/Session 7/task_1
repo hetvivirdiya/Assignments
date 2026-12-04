@@ -1,0 +1,535 @@
+1.<p>Reduce database calls: each refresh now runs one query for the list and another for `SUM`. Remove the SUM query and calculate the total with a for loop over the
+loaded list, so a refresh makes exactly one read. Add a counter in `DatabaseHelper` that prints 'Read calls: n' on every `getExpenses` call. Test: add, edit and 
+delete one row each; the counter must rise by exactly 1 each time. Submit `expense_tracker`.</p>
+
+models/expense.dart:--
+class Expense {
+  final int? id;
+  final String title;
+  final double amount;
+  final String category;
+  final String date;
+
+  Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'date': date,
+    };
+  }
+
+  factory Expense.fromMap(Map<String, dynamic> map) {
+    return Expense(
+      id: map['id'] as int?,
+      title: map['title'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'] as String,
+      date: map['date'] as String,
+    );
+  }
+}
+
+database_helper.dart:--
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+import '../models/expense.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+
+  static Database? _database;
+
+  // Read call counter
+  int readCalls = 0;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+
+    _database = await _initDB('expenses.db');
+
+    return _database!;
+  }
+
+  Future<Database> _initDB(String fileName) async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, fileName);
+
+    return await openDatabase(
+      path,
+      version: 1,
+      onCreate: _createDB,
+    );
+  }
+
+  Future<void> _createDB(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        date TEXT NOT NULL
+      )
+    ''');
+  }
+
+  // INSERT
+  Future<int> insertExpense(Expense e) async {
+    final db = await database;
+
+    return await db.insert(
+      'expenses',
+      e.toMap(),
+    );
+  }
+
+  // READ - Only one database read call
+  Future<List<Expense>> getExpenses() async {
+    final db = await database;
+
+    readCalls++;
+
+    print('Read calls: $readCalls');
+
+    final result = await db.query(
+      'expenses',
+      orderBy: 'id DESC',
+    );
+
+    return result.map((e) => Expense.fromMap(e)).toList();
+  }
+
+  // UPDATE
+  Future<int> updateExpense(Expense e) async {
+    final db = await database;
+
+    return await db.update(
+      'expenses',
+      e.toMap(),
+      where: 'id = ?',
+      whereArgs: [e.id],
+    );
+  }
+
+  // DELETE
+  Future<int> deleteExpense(int id) async {
+    final db = await database;
+
+    return await db.delete(
+      'expenses',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+}
+
+add_expense_screen.dart:--
+import 'package:flutter/material.dart';
+
+import '../database/database_helper.dart';
+import '../models/expense.dart';
+
+class AddExpenseScreen extends StatefulWidget {
+  final Expense? expense;
+
+  const AddExpenseScreen({
+    super.key,
+    this.expense,
+  });
+
+  @override
+  State<AddExpenseScreen> createState() =>
+      _AddExpenseScreenState();
+}
+
+class _AddExpenseScreenState extends State<AddExpenseScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  late TextEditingController titleController;
+  late TextEditingController amountController;
+
+  String? selectedCategory;
+
+  final List<String> categories = [
+    'Food',
+    'Travel',
+    'Bills',
+    'Shopping',
+    'Other',
+  ];
+
+  bool get isEditing => widget.expense != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    titleController = TextEditingController(
+      text: widget.expense?.title ?? '',
+    );
+
+    amountController = TextEditingController(
+      text: widget.expense?.amount.toString() ?? '',
+    );
+
+    selectedCategory = widget.expense?.category;
+  }
+
+  Future<void> saveExpense() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final expense = Expense(
+      id: widget.expense?.id,
+      title: titleController.text.trim(),
+      amount: double.parse(amountController.text.trim()),
+      category: selectedCategory!,
+      date: widget.expense?.date ??
+          DateTime.now().toIso8601String().substring(0, 10),
+    );
+
+    if (isEditing) {
+      await DatabaseHelper.instance.updateExpense(expense);
+    } else {
+      await DatabaseHelper.instance.insertExpense(expense);
+    }
+
+    if (!mounted) return;
+
+    Navigator.pop(context, true);
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    amountController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          isEditing ? 'Edit Expense' : 'Add Expense',
+        ),
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+
+        child: Form(
+          key: _formKey,
+
+          child: Column(
+            children: [
+              TextFormField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Expense Title',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Enter expense title';
+                  }
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 15),
+
+              TextFormField(
+                controller: amountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Amount',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final amount = double.tryParse(value ?? '');
+
+                  if (amount == null || amount <= 0) {
+                    return 'Enter a valid amount';
+                  }
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 15),
+
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  border: OutlineInputBorder(),
+                ),
+                items: categories.map((category) {
+                  return DropdownMenuItem(
+                    value: category,
+                    child: Text(category),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    selectedCategory = value;
+                  });
+                },
+                validator: (value) {
+                  if (value == null) {
+                    return 'Select a category';
+                  }
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 25),
+
+              ElevatedButton(
+                onPressed: saveExpense,
+                child: Text(
+                  isEditing ? 'Update Expense' : 'Save Expense',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+home_screen.dart:--
+import 'package:flutter/material.dart';
+
+import '../database/database_helper.dart';
+import '../models/expense.dart';
+import 'add_expense_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Expense> expenses = [];
+
+  double totalSpent = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    loadExpenses();
+  }
+
+  // Load expenses and calculate total with one database read
+  Future<void> loadExpenses() async {
+    final data = await DatabaseHelper.instance.getExpenses();
+
+    // Calculate total using for loop
+    double total = 0.0;
+
+    for (final expense in data) {
+      total += expense.amount;
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      expenses = data;
+      totalSpent = total;
+    });
+  }
+
+  // Add or edit expense
+  Future<void> openExpenseScreen({Expense? expense}) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddExpenseScreen(
+          expense: expense,
+        ),
+      ),
+    );
+
+    if (result == true) {
+      await loadExpenses();
+    }
+  }
+
+  // Delete and undo
+  Future<void> deleteExpense(Expense expense) async {
+    await DatabaseHelper.instance.deleteExpense(expense.id!);
+
+    await loadExpenses();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).clearSnackBars();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Deleted ${expense.title}'),
+
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () async {
+            final restoredExpense = Expense(
+              id: expense.id,
+              title: expense.title,
+              amount: expense.amount,
+              category: expense.category,
+              date: expense.date,
+            );
+
+            await DatabaseHelper.instance.insertExpense(
+              restoredExpense,
+            );
+
+            await loadExpenses();
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Expense Tracker'),
+        centerTitle: true,
+      ),
+
+      body: Column(
+        children: [
+          // Total spent header
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            color: Colors.blue.shade50,
+            child: Text(
+              'Total spent: ₹${totalSpent.toStringAsFixed(2)}',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+
+          // Expense list
+          Expanded(
+            child: expenses.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No expenses found',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: expenses.length,
+                    itemBuilder: (context, index) {
+                      final expense = expenses[index];
+
+                      return Card(
+                        margin: const EdgeInsets.all(8),
+
+                        child: ListTile(
+                          title: Text(
+                            expense.title,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+
+                          subtitle: Text(
+                            '${expense.category} | ${expense.date}',
+                          ),
+
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '₹${expense.amount.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () {
+                                  deleteExpense(expense);
+                                },
+                              ),
+                            ],
+                          ),
+
+                          // Tap row to edit
+                          onTap: () {
+                            openExpenseScreen(
+                              expense: expense,
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          openExpenseScreen();
+        },
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+main.dart:--
+import 'package:flutter/material.dart';
+
+import 'screens/home_screen.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Expense Tracker',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+        useMaterial3: true,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}
