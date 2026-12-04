@@ -1,0 +1,574 @@
+1.<p>Continue `expense_tracker`: raise `version` to 3 and create a `favorites` table in `onCreate` and in `onUpgrade` (`if (oldVersion < 3)`) with an auto primary key
+`id`, `expense_id INTEGER NOT NULL UNIQUE`, `title`, `amount`, `category` and `saved_on`. Add a `FavoriteItem` model and `addFavorite`, `removeFavorite(int expenseId)`
+and `getFavorites()` methods. Test: the Schema screen shows 3 tables. Hint: Missed 6.7? Use your latest working version 2 database.</p>
+
+pubspec.yaml:--
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.4.2
+  path: ^1.9.1
+
+models/favorite_item.dart:--
+class FavoriteItem {
+  final int? id;
+  final int expenseId;
+  final String title;
+  final double amount;
+  final String category;
+  final String savedOn;
+
+  FavoriteItem({
+    this.id,
+    required this.expenseId,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.savedOn,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'expense_id': expenseId,
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'saved_on': savedOn,
+    };
+  }
+
+  factory FavoriteItem.fromMap(Map<String, dynamic> map) {
+    return FavoriteItem(
+      id: map['id'],
+      expenseId: map['expense_id'],
+      title: map['title'],
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'],
+      savedOn: map['saved_on'],
+    );
+  }
+}
+
+database/database_helper.dart:--
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+import '../models/favorite_item.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+
+    _database = await _initDB('expense_tracker.db');
+
+    return _database!;
+  }
+
+  Future<Database> _initDB(String fileName) async {
+    final dbPath = await getDatabasesPath();
+
+    final path = join(dbPath, fileName);
+
+    return await openDatabase(
+      path,
+      version: 3,
+      onCreate: _createDB,
+      onUpgrade: _upgradeDB,
+    );
+  }
+
+  // CREATE DATABASE TABLES
+  Future<void> _createDB(Database db, int version) async {
+
+    await db.execute('''
+      CREATE TABLE expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT,
+        amount REAL,
+        category TEXT,
+        date TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE favorites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        expense_id INTEGER NOT NULL UNIQUE,
+        title TEXT,
+        amount REAL,
+        category TEXT,
+        saved_on TEXT
+      )
+    ''');
+  }
+
+  // DATABASE UPGRADE
+  Future<void> _upgradeDB(
+      Database db, int oldVersion, int newVersion) async {
+
+    if (oldVersion < 2) {
+      // Keep your existing version 2 migration here.
+      // Do not remove existing migration code.
+    }
+
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE favorites (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          expense_id INTEGER NOT NULL UNIQUE,
+          title TEXT,
+          amount REAL,
+          category TEXT,
+          saved_on TEXT
+        )
+      ''');
+    }
+  }
+
+  // ADD FAVORITE
+  Future<bool> addFavorite({
+    required int expenseId,
+    required String title,
+    required double amount,
+    required String category,
+  }) async {
+
+    final db = await database;
+
+    try {
+      await db.insert(
+        'favorites',
+        {
+          'expense_id': expenseId,
+          'title': title,
+          'amount': amount,
+          'category': category,
+          'saved_on': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+
+      return true;
+    } catch (e) {
+      print('Add favorite error: $e');
+      return false;
+    }
+  }
+
+  // REMOVE FAVORITE
+  Future<int> removeFavorite(int expenseId) async {
+
+    final db = await database;
+
+    return await db.delete(
+      'favorites',
+      where: 'expense_id = ?',
+      whereArgs: [expenseId],
+    );
+  }
+
+  // GET ALL FAVORITES
+  Future<List<FavoriteItem>> getFavorites() async {
+
+    final db = await database;
+
+    final result = await db.query(
+      'favorites',
+      orderBy: 'id DESC',
+    );
+
+    return result.map((e) => FavoriteItem.fromMap(e)).toList();
+  }
+
+  // GET ALL TABLE NAMES
+  Future<List<String>> getTableNames() async {
+
+    final db = await database;
+
+    final result = await db.rawQuery('''
+      SELECT name
+      FROM sqlite_master
+      WHERE type = 'table'
+      AND name NOT LIKE 'sqlite_%'
+      ORDER BY name
+    ''');
+
+    return result.map((e) => e['name'] as String).toList();
+  }
+
+  // CLOSE DATABASE
+  Future<void> close() async {
+
+    final db = await database;
+
+    await db.close();
+
+    _database = null;
+  }
+}
+
+home_screen.dart:--
+import 'package:flutter/material.dart';
+import '../database/database_helper.dart';
+import 'favorites_screen.dart';
+import 'schema_screen.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Expense Tracker'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+
+            const Icon(
+              Icons.account_balance_wallet,
+              size: 80,
+              color: Colors.blue,
+            ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              'Expense Tracker Version 3',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            ElevatedButton.icon(
+              icon: const Icon(Icons.favorite),
+              label: const Text('View Favorites'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const FavoritesScreen(),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 15),
+
+            ElevatedButton.icon(
+              icon: const Icon(Icons.storage),
+              label: const Text('View Database Schema'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SchemaScreen(),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 15),
+
+            ElevatedButton(
+              onPressed: () async {
+                final result =
+                    await DatabaseHelper.instance.addFavorite(
+                  expenseId: 1,
+                  title: 'Sample Expense',
+                  amount: 500,
+                  category: 'Food',
+                );
+
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        result
+                            ? 'Favorite added'
+                            : 'Could not add favorite',
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Add Sample Favorite'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+favorites_screen.dart:--
+import 'package:flutter/material.dart';
+
+import '../database/database_helper.dart';
+import '../models/favorite_item.dart';
+
+class FavoritesScreen extends StatefulWidget {
+  const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+
+  List<FavoriteItem> favorites = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadFavorites();
+  }
+
+  Future<void> loadFavorites() async {
+    final data = await DatabaseHelper.instance.getFavorites();
+
+    if (!mounted) return;
+
+    setState(() {
+      favorites = data;
+    });
+  }
+
+  Future<void> deleteFavorite(int expenseId) async {
+
+    await DatabaseHelper.instance.removeFavorite(expenseId);
+
+    await loadFavorites();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Favorite removed'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Favorites'),
+      ),
+
+      body: favorites.isEmpty
+          ? const Center(
+              child: Text('No favorites found'),
+            )
+          : ListView.builder(
+              itemCount: favorites.length,
+
+              itemBuilder: (context, index) {
+
+                final item = favorites[index];
+
+                return Card(
+                  margin: const EdgeInsets.all(10),
+
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.favorite),
+                    ),
+
+                    title: Text(item.title),
+
+                    subtitle: Text(
+                      '${item.category} • ₹${item.amount}\n'
+                      'Saved: ${item.savedOn}',
+                    ),
+
+                    isThreeLine: true,
+
+                    trailing: IconButton(
+                      icon: const Icon(
+                        Icons.delete,
+                        color: Colors.red,
+                      ),
+
+                      onPressed: () {
+                        deleteFavorite(item.expenseId);
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+schema_screen.dart:--
+import 'package:flutter/material.dart';
+import '../database/database_helper.dart';
+
+class SchemaScreen extends StatefulWidget {
+  const SchemaScreen({super.key});
+
+  @override
+  State<SchemaScreen> createState() => _SchemaScreenState();
+}
+
+class _SchemaScreenState extends State<SchemaScreen> {
+
+  List<String> tables = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadSchema();
+  }
+
+  Future<void> loadSchema() async {
+
+    final result =
+        await DatabaseHelper.instance.getTableNames();
+
+    if (!mounted) return;
+
+    setState(() {
+      tables = result;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Database Schema'),
+      ),
+
+      body: Column(
+        children: [
+
+          const SizedBox(height: 20),
+
+          const Text(
+            'Database Version: 3',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          Text(
+            'Total Tables: ${tables.length}',
+            style: const TextStyle(
+              fontSize: 18,
+              color: Colors.green,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          Expanded(
+            child: ListView.builder(
+              itemCount: tables.length,
+
+              itemBuilder: (context, index) {
+
+                return Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 6,
+                  ),
+
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.table_chart,
+                      color: Colors.blue,
+                    ),
+
+                    title: Text(
+                      tables[index],
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    subtitle: const Text('SQLite Table'),
+
+                    trailing: const Icon(Icons.check_circle,
+                        color: Colors.green),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(16),
+
+            child: ElevatedButton.icon(
+              onPressed: loadSchema,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh Schema'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+main.dart:--
+import 'package:flutter/material.dart';
+import 'screens/home_screen.dart';
+
+void main() async {
+
+  WidgetsFlutterBinding.ensureInitialized();
+
+  runApp(const ExpenseTrackerApp());
+}
+
+class ExpenseTrackerApp extends StatelessWidget {
+  const ExpenseTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+
+      title: 'Expense Tracker',
+
+      theme: ThemeData(
+        colorSchemeSeed: Colors.blue,
+        useMaterial3: true,
+      ),
+
+      home: const HomeScreen(),
+    );
+  }
+}
