@@ -1,0 +1,910 @@
+2.<p>Add a star IconButton to each expense row (`Icons.star` when saved, `Icons.star_border` when not) that saves or removes that expense through your favorites
+methods. Load the saved expense ids into a `Set<int>` together with the list so each star shows the right state. Test: star 3 expenses, stop and run again; 
+the same 3 stars must still be filled. Constraint: Do not add an `is_favorite` column to `expenses`.</p>
+
+models/expense.dart:--
+class Expense {
+  final int? id;
+  final String title;
+  final double amount;
+  final String category;
+  final String date;
+
+  Expense({
+    this.id,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'date': date,
+    };
+  }
+
+  factory Expense.fromMap(Map<String, dynamic> map) {
+    return Expense(
+      id: map['id'] as int,
+      title: map['title'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'] as String,
+      date: map['date'] as String,
+    );
+  }
+}
+
+models/favorite_item.dart:--
+class FavoriteItem {
+  final int? id;
+  final int expenseId;
+  final String title;
+  final double amount;
+  final String category;
+  final String savedOn;
+
+  FavoriteItem({
+    this.id,
+    required this.expenseId,
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.savedOn,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'expense_id': expenseId,
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'saved_on': savedOn,
+    };
+  }
+
+  factory FavoriteItem.fromMap(Map<String, dynamic> map) {
+    return FavoriteItem(
+      id: map['id'] as int,
+      expenseId: map['expense_id'] as int,
+      title: map['title'] as String,
+      amount: (map['amount'] as num).toDouble(),
+      category: map['category'] as String,
+      savedOn: map['saved_on'] as String,
+    );
+  }
+}
+
+database/database_helper.dart:--
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+import '../models/expense.dart';
+import '../models/favorite_item.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance =
+      DatabaseHelper._init();
+
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) {
+      return _database!;
+    }
+
+    _database = await _initDB('expense_tracker.db');
+
+    return _database!;
+  }
+
+  Future<Database> _initDB(String fileName) async {
+    final dbPath = await getDatabasesPath();
+
+    final path = join(dbPath, fileName);
+
+    return await openDatabase(
+      path,
+      version: 3,
+      onCreate: _createDB,
+      onUpgrade: _upgradeDB,
+    );
+  }
+
+  // CREATE DATABASE
+  Future<void> _createDB(
+      Database db, int version) async {
+
+    // EXPENSES TABLE
+    await db.execute('''
+      CREATE TABLE expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT,
+        amount REAL,
+        category TEXT,
+        date TEXT
+      )
+    ''');
+
+    // CATEGORIES TABLE
+    await db.execute('''
+      CREATE TABLE categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL
+      )
+    ''');
+
+    // FAVORITES TABLE
+    await db.execute('''
+      CREATE TABLE favorites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        expense_id INTEGER NOT NULL UNIQUE,
+        title TEXT,
+        amount REAL,
+        category TEXT,
+        saved_on TEXT
+      )
+    ''');
+  }
+
+  // DATABASE UPGRADE
+  Future<void> _upgradeDB(
+      Database db,
+      int oldVersion,
+      int newVersion) async {
+
+    if (oldVersion < 2) {
+      // Keep your existing version 2 migration here.
+    }
+
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE favorites (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          expense_id INTEGER NOT NULL UNIQUE,
+          title TEXT,
+          amount REAL,
+          category TEXT,
+          saved_on TEXT
+        )
+      ''');
+    }
+  }
+
+  // ADD EXPENSE
+  Future<int> addExpense(Expense expense) async {
+    final db = await database;
+
+    return await db.insert(
+      'expenses',
+      expense.toMap()..remove('id'),
+    );
+  }
+
+  // GET EXPENSES
+  Future<List<Expense>> getExpenses() async {
+    final db = await database;
+
+    final result = await db.query(
+      'expenses',
+      orderBy: 'id DESC',
+    );
+
+    return result.map((e) => Expense.fromMap(e)).toList();
+  }
+
+  // DELETE EXPENSE
+  Future<int> deleteExpense(int id) async {
+    final db = await database;
+
+    return await db.delete(
+      'expenses',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  // ADD FAVORITE
+  Future<bool> addFavorite({
+    required int expenseId,
+    required String title,
+    required double amount,
+    required String category,
+  }) async {
+
+    final db = await database;
+
+    try {
+      final result = await db.insert(
+        'favorites',
+        {
+          'expense_id': expenseId,
+          'title': title,
+          'amount': amount,
+          'category': category,
+          'saved_on': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+
+      // An ignored duplicate returns -1.
+      return result != -1;
+
+    } catch (e) {
+      print('Add favorite error: $e');
+      return false;
+    }
+  }
+
+  // REMOVE FAVORITE
+  Future<int> removeFavorite(int expenseId) async {
+    final db = await database;
+
+    return await db.delete(
+      'favorites',
+      where: 'expense_id = ?',
+      whereArgs: [expenseId],
+    );
+  }
+
+  // GET ALL FAVORITES
+  Future<List<FavoriteItem>> getFavorites() async {
+    final db = await database;
+
+    final result = await db.query(
+      'favorites',
+      orderBy: 'id DESC',
+    );
+
+    return result
+        .map((e) => FavoriteItem.fromMap(e))
+        .toList();
+  }
+
+  // GET FAVORITE EXPENSE IDS
+  Future<Set<int>> getFavoriteExpenseIds() async {
+    final db = await database;
+
+    final result = await db.query(
+      'favorites',
+      columns: ['expense_id'],
+    );
+
+    return result
+        .map((row) => row['expense_id'] as int)
+        .toSet();
+  }
+
+  // GET DATABASE TABLES
+  Future<List<String>> getTableNames() async {
+    final db = await database;
+
+    final result = await db.rawQuery('''
+      SELECT name
+      FROM sqlite_master
+      WHERE type = 'table'
+      AND name NOT LIKE 'sqlite_%'
+      ORDER BY name
+    ''');
+
+    return result
+        .map((row) => row['name'] as String)
+        .toList();
+  }
+
+  // CLOSE DATABASE
+  Future<void> close() async {
+    final db = await database;
+
+    await db.close();
+
+    _database = null;
+  }
+}
+
+expenses_screen.dart:--
+import 'package:flutter/material.dart';
+
+import '../database/database_helper.dart';
+import '../models/expense.dart';
+
+class ExpensesScreen extends StatefulWidget {
+  const ExpensesScreen({super.key});
+
+  @override
+  State<ExpensesScreen> createState() =>
+      _ExpensesScreenState();
+}
+
+class _ExpensesScreenState extends State<ExpensesScreen> {
+
+  List<Expense> expenses = [];
+
+  Set<int> favoriteExpenseIds = {};
+
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadExpenses();
+  }
+
+  // LOAD EXPENSES AND FAVORITE IDS
+  Future<void> loadExpenses() async {
+
+    setState(() {
+      isLoading = true;
+    });
+
+    final expenseData =
+        await DatabaseHelper.instance.getExpenses();
+
+    final favoriteIds =
+        await DatabaseHelper.instance.getFavoriteExpenseIds();
+
+    if (!mounted) return;
+
+    setState(() {
+      expenses = expenseData;
+      favoriteExpenseIds = favoriteIds;
+      isLoading = false;
+    });
+  }
+
+  // TOGGLE FAVORITE
+  Future<void> toggleFavorite(Expense expense) async {
+
+    final int expenseId = expense.id!;
+
+    if (favoriteExpenseIds.contains(expenseId)) {
+
+      await DatabaseHelper.instance.removeFavorite(expenseId);
+
+      if (!mounted) return;
+
+      setState(() {
+        favoriteExpenseIds.remove(expenseId);
+      });
+
+    } else {
+
+      final success =
+          await DatabaseHelper.instance.addFavorite(
+        expenseId: expenseId,
+        title: expense.title,
+        amount: expense.amount,
+        category: expense.category,
+      );
+
+      if (!success || !mounted) return;
+
+      setState(() {
+        favoriteExpenseIds.add(expenseId);
+      });
+    }
+  }
+
+  // ADD SAMPLE EXPENSE
+  Future<void> addSampleExpense() async {
+
+    final expense = Expense(
+      title: 'Food Expense',
+      amount: 500,
+      category: 'Food',
+      date: DateTime.now().toString(),
+    );
+
+    await DatabaseHelper.instance.addExpense(expense);
+
+    await loadExpenses();
+  }
+
+  // DELETE EXPENSE
+  Future<void> deleteExpense(int id) async {
+
+    await DatabaseHelper.instance.removeFavorite(id);
+
+    await DatabaseHelper.instance.deleteExpense(id);
+
+    await loadExpenses();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+
+    return Scaffold(
+
+      appBar: AppBar(
+        title: const Text('My Expenses'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: loadExpenses,
+          ),
+        ],
+      ),
+
+      floatingActionButton: FloatingActionButton(
+        onPressed: addSampleExpense,
+        child: const Icon(Icons.add),
+      ),
+
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : expenses.isEmpty
+              ? const Center(
+                  child: Text('No expenses found'),
+                )
+              : ListView.builder(
+
+                  itemCount: expenses.length,
+
+                  itemBuilder: (context, index) {
+
+                    final expense = expenses[index];
+
+                    final int expenseId = expense.id!;
+
+                    final bool isFavorite =
+                        favoriteExpenseIds.contains(expenseId);
+
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+
+                      child: ListTile(
+
+                        leading: const CircleAvatar(
+                          backgroundColor: Colors.blue,
+                          child: Icon(
+                            Icons.receipt,
+                            color: Colors.white,
+                          ),
+                        ),
+
+                        title: Text(
+                          expense.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        subtitle: Text(
+                          '${expense.category}\n'
+                          '₹${expense.amount.toStringAsFixed(2)}',
+                        ),
+
+                        isThreeLine: true,
+
+                        // STAR BUTTON
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+
+                            IconButton(
+                              icon: Icon(
+                                isFavorite
+                                    ? Icons.star
+                                    : Icons.star_border,
+
+                                color: isFavorite
+                                    ? Colors.amber
+                                    : Colors.grey,
+
+                                size: 30,
+                              ),
+
+                              tooltip: isFavorite
+                                  ? 'Remove Favorite'
+                                  : 'Add Favorite',
+
+                              onPressed: () {
+                                toggleFavorite(expense);
+                              },
+                            ),
+
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete,
+                                color: Colors.red,
+                              ),
+
+                              onPressed: () {
+                                deleteExpense(expenseId);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+    );
+  }
+}
+
+favorites_screen.dart:--
+import 'package:flutter/material.dart';
+
+import '../database/database_helper.dart';
+import '../models/favorite_item.dart';
+
+class FavoritesScreen extends StatefulWidget {
+  const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() =>
+      _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+
+  List<FavoriteItem> favorites = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadFavorites();
+  }
+
+  Future<void> loadFavorites() async {
+
+    final data =
+        await DatabaseHelper.instance.getFavorites();
+
+    if (!mounted) return;
+
+    setState(() {
+      favorites = data;
+    });
+  }
+
+  Future<void> removeFavorite(int expenseId) async {
+
+    await DatabaseHelper.instance.removeFavorite(expenseId);
+
+    await loadFavorites();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+
+    return Scaffold(
+
+      appBar: AppBar(
+        title: const Text('Favorite Expenses'),
+      ),
+
+      body: favorites.isEmpty
+          ? const Center(
+              child: Text('No favorite expenses'),
+            )
+          : ListView.builder(
+
+              itemCount: favorites.length,
+
+              itemBuilder: (context, index) {
+
+                final item = favorites[index];
+
+                return Card(
+                  margin: const EdgeInsets.all(10),
+
+                  child: ListTile(
+
+                    leading: const Icon(
+                      Icons.star,
+                      color: Colors.amber,
+                      size: 32,
+                    ),
+
+                    title: Text(item.title),
+
+                    subtitle: Text(
+                      '${item.category}\n'
+                      'Amount: ₹${item.amount}\n'
+                      'Saved: ${item.savedOn}',
+                    ),
+
+                    isThreeLine: true,
+
+                    trailing: IconButton(
+                      icon: const Icon(
+                        Icons.delete,
+                        color: Colors.red,
+                      ),
+
+                      onPressed: () {
+                        removeFavorite(item.expenseId);
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+schema_screen.dart:--
+import 'package:flutter/material.dart';
+
+import '../database/database_helper.dart';
+
+class SchemaScreen extends StatefulWidget {
+  const SchemaScreen({super.key});
+
+  @override
+  State<SchemaScreen> createState() =>
+      _SchemaScreenState();
+}
+
+class _SchemaScreenState extends State<SchemaScreen> {
+
+  List<String> tables = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadSchema();
+  }
+
+  Future<void> loadSchema() async {
+
+    final data =
+        await DatabaseHelper.instance.getTableNames();
+
+    if (!mounted) return;
+
+    setState(() {
+      tables = data;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+
+    return Scaffold(
+
+      appBar: AppBar(
+        title: const Text('Database Schema'),
+      ),
+
+      body: Column(
+        children: [
+
+          const SizedBox(height: 20),
+
+          const Text(
+            'Database Version: 3',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 15),
+
+          Text(
+            'Total Tables: ${tables.length}',
+            style: const TextStyle(
+              fontSize: 18,
+              color: Colors.green,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          Expanded(
+            child: ListView.builder(
+              itemCount: tables.length,
+
+              itemBuilder: (context, index) {
+
+                return Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 6,
+                  ),
+
+                  child: ListTile(
+
+                    leading: const Icon(
+                      Icons.table_chart,
+                      color: Colors.blue,
+                    ),
+
+                    title: Text(
+                      tables[index],
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    trailing: const Icon(
+                      Icons.check_circle,
+                      color: Colors.green,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          ElevatedButton(
+            onPressed: loadSchema,
+            child: const Text('Refresh Schema'),
+          ),
+
+          const SizedBox(height: 15),
+        ],
+      ),
+    );
+  }
+}
+
+home_screen.dart:--
+import 'package:flutter/material.dart';
+
+import 'expenses_screen.dart';
+import 'favorites_screen.dart';
+import 'schema_screen.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+
+    return Scaffold(
+
+      appBar: AppBar(
+        title: const Text('Expense Tracker'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+
+            children: [
+
+              const Icon(
+                Icons.account_balance_wallet,
+                size: 85,
+                color: Colors.blue,
+              ),
+
+              const SizedBox(height: 20),
+
+              const Text(
+                'Expense Tracker',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              const Text('Database Version 3'),
+
+              const SizedBox(height: 35),
+
+              SizedBox(
+                width: double.infinity,
+
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.receipt),
+                  label: const Text('View Expenses'),
+
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ExpensesScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              SizedBox(
+                width: double.infinity,
+
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.star),
+                  label: const Text('View Favorites'),
+
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const FavoritesScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              SizedBox(
+                width: double.infinity,
+
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.storage),
+                  label: const Text('Database Schema'),
+
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SchemaScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+main.dart:--
+import 'package:flutter/material.dart';
+
+import 'screens/home_screen.dart';
+
+void main() async {
+
+  WidgetsFlutterBinding.ensureInitialized();
+
+  runApp(const ExpenseTrackerApp());
+}
+
+class ExpenseTrackerApp extends StatelessWidget {
+  const ExpenseTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+
+    return MaterialApp(
+
+      debugShowCheckedModeBanner: false,
+
+      title: 'Expense Tracker',
+
+      theme: ThemeData(
+        colorSchemeSeed: Colors.blue,
+        useMaterial3: true,
+      ),
+
+      home: const HomeScreen(),
+    );
+  }
+}
