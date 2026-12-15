@@ -1,0 +1,182 @@
+2.<p>Add the `http` package and write `Future<http.Response> postNotice(String title, String message)` in 'lib/notice_api.dart': a POST to https://jsonplaceholder.
+typicode.com/posts with the header `Content-Type: application/json; charset=UTF-8` and a `jsonEncode` body with `title`, `body` (the message) and `userId` 1. On a 
+valid form, call it; for status 201 show a green SnackBar 'Notice posted (ref #id)' using the decoded `id`, otherwise a red SnackBar with the code. Test once with the 
+URL ending '/postz'. Hint: A Map passed as `body` is sent as form fields, not JSON.</p>
+
+Install the HTTP package:
+flutter pub add http
+
+notice_api.dart:
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<http.Response> postNotice(
+  String title,
+  String message,
+) async {
+  final url = Uri.parse(
+    'https://jsonplaceholder.typicode.com/posts',
+  );
+
+  final response = await http.post(
+    url,
+    headers: {
+      'Content-Type': 'application/json; charset=UTF-8',
+    },
+    body: jsonEncode({
+      'title': title,
+      'body': message,
+      'userId': 1,
+    }),
+  );
+
+  return response;
+}
+
+notice_form_screen.dart:
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'notice_api.dart';
+
+class NoticeFormScreen extends StatefulWidget {
+  const NoticeFormScreen({super.key});
+
+  @override
+  State<NoticeFormScreen> createState() => _NoticeFormScreenState();
+}
+
+class _NoticeFormScreenState extends State<NoticeFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  final titleController = TextEditingController();
+  final messageController = TextEditingController();
+
+  bool isLoading = false;
+
+  Future<void> submitNotice() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      final response = await postNotice(
+        titleController.text.trim(),
+        messageController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      if (response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        final id = data['id'];
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Notice posted (ref #$id)'),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        titleController.clear();
+        messageController.clear();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to post notice. Code: ${response.statusCode}',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Post Society Notice'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              TextFormField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Title',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Title is required';
+                  }
+                  if (value.trim().length < 5) {
+                    return 'Title must be at least 5 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              TextFormField(
+                controller: messageController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Message',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Message is required';
+                  }
+                  if (value.trim().length < 10) {
+                    return 'Message must be at least 10 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: isLoading ? null : submitNotice,
+                child: Text(
+                  isLoading ? 'Posting...' : 'Post Notice',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
