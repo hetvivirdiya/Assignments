@@ -1,0 +1,91 @@
+2.<p>Add `Future<List<Product>> fetchProducts()` to 'lib/product_api.dart' that calls https://dummyjson.com/products?limit=20, decodes `response.body` and returns a 
+`List<Product>` built with `fromJson`. Call it from a button on your home screen and print the list length (it must be 20) and the title and price of the first and
+last product. Hint: The top level of the response is a Map, so read `data['products']` first, then use `.map(...).toList()`. Constraint: Parse by hand; add no package
+other than `http`.</p>
+
+lib/product_api.dart:--
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'product.dart';
+
+Future<List<Product>> fetchProducts() async {
+  final url = Uri.parse(
+    'https://dummyjson.com/products?limit=20',
+  );
+
+  final response = await http.get(url);
+
+  if (response.statusCode == 200) {
+    final Map<String, dynamic> data = jsonDecode(response.body);
+
+    final List<dynamic> productsJson = data['products'];
+
+    return productsJson
+        .map((json) => Product.fromJson(json))
+        .toList();
+  } else {
+    throw Exception('Failed to load products');
+  }
+}
+
+lib/main.dart:--
+import 'package:flutter/material.dart';
+import 'product.dart';
+import 'product_api.dart';
+
+void main() {
+  runApp(const CatalogueApp());
+}
+
+class CatalogueApp extends StatelessWidget {
+  const CatalogueApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: HomeScreen(),
+    );
+  }
+}
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  Future<void> loadProducts() async {
+    try {
+      List<Product> products = await fetchProducts();
+
+      print('Total Products: ${products.length}');
+
+      if (products.isNotEmpty) {
+        print('First Product:');
+        print('Title: ${products.first.title}');
+        print('Price: ${products.first.price}');
+
+        print('\nLast Product:');
+        print('Title: ${products.last.title}');
+        print('Price: ${products.last.price}');
+      }
+    } catch (e) {
+      print('Error: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Catalogue App'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Center(
+        child: ElevatedButton(
+          onPressed: loadProducts,
+          child: const Text('Load Products'),
+        ),
+      ),
+    );
+  }
+}
