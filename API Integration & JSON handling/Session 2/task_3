@@ -1,0 +1,125 @@
+3.<p>Extend 'lib/product_api.dart' with `Future<void> fetchProductsPage({required int limit, required int skip})` that builds the address with 
+`Uri.https('dummyjson.com', '/products', {'limit': '$limit', 'skip': '$skip'})` and prints the status code and first 60 characters of the body. Add two buttons, 
+'Page 1' (limit 5, skip 0) and 'Page 3' (limit 5, skip 10), and check the console body starts with `{"products":[{"id":1,` and `{"products":[{"id":11,`. 
+Hint: Query values must be Strings, so pass '5', not 5.</p>
+
+lib/product_api.dart:--
+import 'package:http/http.dart' as http;
+
+Future<void> fetchAndPrintProducts() async {
+  final url = Uri.parse(
+    'https://dummyjson.com/products?limit=10',
+  );
+
+  try {
+    final response = await http.get(url);
+
+    print('Status Code: ${response.statusCode}');
+    print('Body Length: ${response.body.length}');
+
+    final body = response.body;
+    print('Response Body: ${body.substring(
+      0,
+      body.length < 150 ? body.length : 150,
+    )}');
+  } catch (e) {
+    print('Error: $e');
+  }
+}
+
+Future<void> fetchProductsPage({
+  required int limit,
+  required int skip,
+}) async {
+  final url = Uri.https(
+    'dummyjson.com',
+    '/products',
+    {
+      'limit': '$limit',
+      'skip': '$skip',
+    },
+  );
+
+  try {
+    final response = await http.get(url);
+
+    print('URL: $url');
+    print('Status Code: ${response.statusCode}');
+
+    final body = response.body;
+    print('Response Body: ${body.substring(
+      0,
+      body.length < 60 ? body.length : 60,
+    )}');
+  } catch (e) {
+    print('Error: $e');
+  }
+}
+
+lib/main.dart:--
+import 'package:flutter/material.dart';
+import 'product_api.dart';
+
+void main() {
+  runApp(const CatalogueApp());
+}
+
+class CatalogueApp extends StatelessWidget {
+  const CatalogueApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: HomeScreen(),
+    );
+  }
+}
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Catalogue App'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ElevatedButton(
+              onPressed: () async {
+                await fetchAndPrintProducts();
+              },
+              child: const Text('Load products'),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () async {
+                await fetchProductsPage(
+                  limit: 5,
+                  skip: 0,
+                );
+              },
+              child: const Text('Page 1'),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () async {
+                await fetchProductsPage(
+                  limit: 5,
+                  skip: 10,
+                );
+              },
+              child: const Text('Page 3'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
