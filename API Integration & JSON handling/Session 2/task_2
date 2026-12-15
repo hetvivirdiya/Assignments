@@ -1,0 +1,69 @@
+2.<p>In 'catalogue_app', add the `http` package with `flutter pub add http`. In 'lib/product_api.dart' write `Future<void> fetchAndPrintProducts()` that sends a GET 
+request to https://dummyjson.com/products?limit=10 using `http.get(Uri.parse(...))` and prints the status code, the body length and the first 150 characters of the
+body. Call it from an ElevatedButton labelled 'Load products' on your home screen and run it on the emulator. Hint: Use `import 'package:http/http.dart' as http;`
+and `await` the request. Constraint: Do not decode the JSON yet.</p>
+
+Create lib/product_api.dart:
+import 'package:http/http.dart' as http;
+
+Future<void> fetchAndPrintProducts() async {
+  final url = Uri.parse(
+    'https://dummyjson.com/products?limit=10',
+  );
+
+  try {
+    final response = await http.get(url);
+
+    print('Status Code: ${response.statusCode}');
+    print('Body Length: ${response.body.length}');
+    print('Response Body: ${response.body.substring(
+      0,
+      response.body.length < 150 ? response.body.length : 150,
+    )}');
+  } catch (e) {
+    print('Error: $e');
+  }
+}
+
+lib/main.dart:-
+import 'package:flutter/material.dart';
+import 'product_api.dart';
+
+void main() {
+  runApp(const CatalogueApp());
+}
+
+class CatalogueApp extends StatelessWidget {
+  const CatalogueApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: HomeScreen(),
+    );
+  }
+}
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Catalogue App'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Center(
+        child: ElevatedButton(
+          onPressed: () async {
+            await fetchAndPrintProducts();
+          },
+          child: const Text('Load products'),
+        ),
+      ),
+    );
+  }
+}
