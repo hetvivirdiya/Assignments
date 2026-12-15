@@ -1,0 +1,110 @@
+1.<p>In 'catalogue_app' write 'lib/api_client.dart' with `class ApiException implements Exception` (fields `int? statusCode`, `String message`) and `Future<http.
+Response> getChecked(Uri uri)` that returns the response only for status 200 and otherwise throws an `ApiException` whose message comes from a switch: one friendly 
+sentence each for 400, 401, 404 and 500, and a default that includes the code. Make `fetchProducts` and `searchProducts` use it. In 'lib/status_test.dart' print the 
+message for https://dummyjson.com/http/400, /http/401, /http/404 and /http/500. Hint: Catch with `on ApiException catch (e)`.</p>
+
+api_client.dart:
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  final int? statusCode;
+  final String message;
+
+  ApiException({
+    this.statusCode,
+    required this.message,
+  });
+
+  @override
+  String toString() => message;
+}
+
+String getStatusMessage(int code) {
+  switch (code) {
+    case 400:
+      return 'Bad request. Please check your request.';
+    case 401:
+      return 'Unauthorized. Please check your access permissions.';
+    case 404:
+      return 'The requested resource could not be found.';
+    case 500:
+      return 'Server error. Please try again later.';
+    default:
+      return 'Request failed with status code $code.';
+  }
+}
+
+Future<http.Response> getChecked(Uri uri) async {
+  final response = await http.get(uri);
+
+  if (response.statusCode == 200) {
+    return response;
+  }
+
+  throw ApiException(
+    statusCode: response.statusCode,
+    message: getStatusMessage(response.statusCode),
+  );
+}
+
+product_api.dart:
+import 'dart:convert';
+import 'product.dart';
+import 'api_client.dart';
+
+Future<List<Product>> fetchProducts() async {
+  final url = Uri.https(
+    'dummyjson.com',
+    '/products',
+    {'limit': '20'},
+  );
+
+  final response = await getChecked(url);
+
+  final Map<String, dynamic> data = jsonDecode(response.body);
+  final List<dynamic> productsJson = data['products'];
+
+  return productsJson
+      .map((json) => Product.fromJson(json))
+      .toList();
+}
+
+Future<List<Product>> searchProducts(String query) async {
+  final url = Uri.https(
+    'dummyjson.com',
+    '/products/search',
+    {'q': query},
+  );
+
+  final response = await getChecked(url);
+
+  final Map<String, dynamic> data = jsonDecode(response.body);
+  final List<dynamic> productsJson = data['products'];
+
+  return productsJson
+      .map((json) => Product.fromJson(json))
+      .toList();
+}
+
+lib/status_test.dart:
+import 'api_client.dart';
+
+Future<void> main() async {
+  final urls = [
+    Uri.parse('https://dummyjson.com/http/400'),
+    Uri.parse('https://dummyjson.com/http/401'),
+    Uri.parse('https://dummyjson.com/http/404'),
+    Uri.parse('https://dummyjson.com/http/500'),
+  ];
+
+  for (final url in urls) {
+    try {
+      await getChecked(url);
+    } on ApiException catch (e) {
+      print('URL: $url');
+      print('Status Code: ${e.statusCode}');
+      print('Message: ${e.message}');
+      print('-------------------------');
+    }
+  }
+}
