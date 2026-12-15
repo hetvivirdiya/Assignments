@@ -1,0 +1,258 @@
+3.<p>Make search survive a lost connection: when `searchProducts` throws an `ApiException` and the cache holds that query, even older than 2 minutes, show the saved
+products under an orange banner 'Offline: showing results saved at <time>'; otherwise show your normal error and 'Try again'. Test: search 'phone' online, turn on the
+emulator's airplane mode, tap refresh, then search 'tablet'. Submit 'catalogue_app'. Hint: If the emulator still reaches the internet, temporarily change the host to 
+`dummyjson.invalid`.</p>
+
+product_list_screen.dart:
+import 'package:flutter/material.dart';
+
+import '../product.dart';
+import '../product_api.dart';
+import '../api_client.dart';
+import '../product_cache.dart';
+
+class ProductListScreen extends StatefulWidget {
+  const ProductListScreen({super.key});
+
+  @override
+  State<ProductListScreen> createState() => _ProductListScreenState();
+}
+
+class _ProductListScreenState extends State<ProductListScreen> {
+  List<Product> products = [];
+
+  bool isLoading = true;
+  String? errorMessage;
+  String searchQuery = '';
+
+  DateTime? updatedAt;
+  DateTime? offlineSavedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProducts();
+  }
+
+  Future<void> loadProducts({
+    String query = '',
+    bool forceRefresh = false,
+  }) async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+      offlineSavedAt = null;
+    });
+
+    try {
+      List<Product> result;
+
+      if (query.trim().isEmpty) {
+        result = await fetchProducts();
+      } else {
+        result = await searchProducts(
+          query,
+          forceRefresh: forceRefresh,
+        );
+      }
+
+      if (!mounted) return;
+
+      final cached = query.trim().isEmpty
+          ? null
+          : ProductCache.get(query);
+
+      setState(() {
+        products = result;
+        isLoading = false;
+        updatedAt = cached?.savedAt ?? DateTime.now();
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      // If the API fails, show cached results even if they are old.
+      final cached = query.trim().isEmpty
+          ? null
+          : ProductCache.get(query);
+
+      if (cached != null) {
+        setState(() {
+          products = cached.products;
+          offlineSavedAt = cached.savedAt;
+          updatedAt = cached.savedAt;
+          isLoading = false;
+          errorMessage = null;
+        });
+      } else {
+        setState(() {
+          products = [];
+          isLoading = false;
+          errorMessage = e.message;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        products = [];
+        isLoading = false;
+        errorMessage = 'Something went wrong. Please try again.';
+      });
+    }
+  }
+
+  void searchProductsOnApi(String query) {
+    setState(() {
+      searchQuery = query.trim();
+    });
+
+    loadProducts(query: searchQuery);
+  }
+
+  String formatTime(DateTime dateTime) {
+    return TimeOfDay.fromDateTime(dateTime).format(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Product Catalogue'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh products',
+            onPressed: isLoading
+                ? null
+                : () {
+                    loadProducts(
+                      query: searchQuery,
+                      forceRefresh: true,
+                    );
+                  },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search products...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: searchProductsOnApi,
+            ),
+          ),
+
+          // Show offline banner when cached results are used after an error.
+          if (offlineSavedAt != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade100,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Offline: showing results saved at '
+                '${formatTime(offlineSavedAt!)}',
+                style: TextStyle(
+                  color: Colors.orange.shade900,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            )
+          else if (updatedAt != null && searchQuery.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 4,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Updated at ${formatTime(updatedAt!)}',
+                  style: const TextStyle(color: Colors.grey),
+                ),
+              ),
+            ),
+
+          Expanded(
+            child: isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : errorMessage != null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 50,
+                              color: Colors.red,
+                            ),
+                            const SizedBox(height: 10),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: Text(
+                                errorMessage!,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              onPressed: () {
+                                loadProducts(query: searchQuery);
+                              },
+                              child: const Text('Try again'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : products.isEmpty
+                        ? const Center(
+                            child: Text('No products found.'),
+                          )
+                        : ListView.builder(
+                            itemCount: products.length,
+                            itemBuilder: (context, index) {
+                              final product = products[index];
+
+                              return Card(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                child: ListTile(
+                                  leading: Image.network(
+                                    product.thumbnail,
+                                    width: 55,
+                                    height: 55,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stack) {
+                                      return const Icon(
+                                        Icons.image_not_supported,
+                                      );
+                                    },
+                                  ),
+                                  title: Text(product.title),
+                                  subtitle: Text(
+                                    '₹${(product.price * 83).toStringAsFixed(2)}'
+                                    '\n${product.category}',
+                                  ),
+                                  isThreeLine: true,
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+}x
