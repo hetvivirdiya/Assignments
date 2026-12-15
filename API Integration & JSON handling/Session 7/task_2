@@ -1,0 +1,305 @@
+2.<p>Add a refresh IconButton (`Icons.refresh`) to the AppBar of `ProductListScreen` that ignores the cache, calls the API again for the current search text, updates
+the cache and shows 'Updated at <time>' under the search box. Do this with a `bool forceRefresh = false` parameter on `searchProducts`. Test: search 'phone' (NETWORK),
+search it again (CACHE HIT), tap refresh (NETWORK) and check the time changes. Hint: `TimeOfDay.fromDateTime(DateTime.now()).format(context)` gives a readable time.
+</p>
+
+product_list_screen.dart:
+
+import 'package:flutter/material.dart';
+
+import '../product.dart';
+import '../product_api.dart';
+import '../api_client.dart';
+import '../product_cache.dart';
+
+class ProductListScreen extends StatefulWidget {
+  const ProductListScreen({super.key});
+
+  @override
+  State<ProductListScreen> createState() =>
+      _ProductListScreenState();
+}
+
+class _ProductListScreenState extends State<ProductListScreen> {
+  List<Product> products = [];
+
+  bool isLoading = true;
+  String? errorMessage;
+  String searchQuery = '';
+
+  DateTime? updatedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProducts();
+  }
+
+  Future<void> loadProducts({
+    String query = '',
+    bool forceRefresh = false,
+  }) async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      List<Product> result;
+
+      if (query.trim().isEmpty) {
+        result = await fetchProducts();
+      } else {
+        result = await searchProducts(
+          query,
+          forceRefresh: forceRefresh,
+        );
+      }
+
+      if (!mounted) return;
+
+      final cached = query.trim().isEmpty
+          ? null
+          : ProductCache.get(query);
+
+      setState(() {
+        products = result;
+        isLoading = false;
+        updatedAt = cached?.savedAt ?? DateTime.now();
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = e.message;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = 'Something went wrong. Please try again.';
+        isLoading = false;
+      });
+    }
+  }
+
+  void searchProductsOnApi(String query) {
+    setState(() {
+      searchQuery = query.trim();
+    });
+
+    loadProducts(query: searchQuery);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Product Catalogue'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh products',
+            onPressed: isLoading
+                ? null
+                : () {
+                    loadProducts(
+                      query: searchQuery,
+                      forceRefresh: true,
+                    );
+                  },
+          ),
+        ],
+      ),
+
+      body: Column(
+        children: [
+          // Search box
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search products...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: searchProductsOnApi,
+            ),
+          ),
+
+          // Last updated time
+          if (updatedAt != null && searchQuery.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 4,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Updated at ${TimeOfDay.fromDateTime(updatedAt!).format(context)}',
+                  style: const TextStyle(
+                    color: Colors.grey,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+
+          // Product list or loading/error state
+          Expanded(
+            child: isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(),
+                  )
+                : errorMessage != null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 50,
+                              color: Colors.red,
+                            ),
+                            const SizedBox(height: 10),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: Text(
+                                errorMessage!,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              onPressed: () {
+                                loadProducts(query: searchQuery);
+                              },
+                              child: const Text('Try again'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : products.isEmpty
+                        ? const Center(
+                            child: Text('No products found.'),
+                          )
+                        : ListView.builder(
+                            itemCount: products.length,
+                            itemBuilder: (context, index) {
+                              final product = products[index];
+
+                              return Card(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                child: ListTile(
+                                  leading: Image.network(
+                                    product.thumbnail,
+                                    width: 55,
+                                    height: 55,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stack) {
+                                      return const Icon(
+                                        Icons.image_not_supported,
+                                      );
+                                    },
+                                  ),
+                                  title: Text(product.title),
+                                  subtitle: Text(
+                                    '₹${(product.price * 83).toStringAsFixed(2)}'
+                                    '\n${product.category}',
+                                  ),
+                                  isThreeLine: true,
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+product_api.dart:
+
+import 'dart:convert';
+
+import 'product.dart';
+import 'api_client.dart';
+import 'product_cache.dart';
+
+Future<List<Product>> searchProducts(
+  String query, {
+  bool forceRefresh = false,
+}) async {
+  final key = query.toLowerCase().trim();
+
+  // Check cache unless forceRefresh is true.
+  final cached = ProductCache.get(key);
+
+  if (!forceRefresh &&
+      cached != null &&
+      DateTime.now().difference(cached.savedAt) <
+          const Duration(minutes: 2)) {
+    print('CACHE HIT: $key');
+    return cached.products;
+  }
+
+  print('NETWORK: $key');
+
+  final url = Uri.https(
+    'dummyjson.com',
+    '/products/search',
+    {'q': query},
+  );
+
+  final response = await getChecked(url);
+
+  final Map<String, dynamic> data = jsonDecode(response.body);
+
+  final List<dynamic> productsJson = data['products'];
+
+  final List<Product> products = productsJson
+      .map((json) => Product.fromJson(json))
+      .toList();
+
+  // Save fresh network results.
+  ProductCache.save(key, products);
+
+  return products;
+}
+
+product_cache.dart:
+
+import 'product.dart';
+
+class CachedResult {
+  final List<Product> products;
+  final DateTime savedAt;
+
+  CachedResult({
+    required this.products,
+    required this.savedAt,
+  });
+}
+
+class ProductCache {
+  static final Map<String, CachedResult> cache = {};
+
+  static CachedResult? get(String query) {
+    return cache[query.toLowerCase().trim()];
+  }
+
+  static void save(String query, List<Product> products) {
+    cache[query.toLowerCase().trim()] = CachedResult(
+      products: products,
+      savedAt: DateTime.now(),
+    );
+  }
+}
