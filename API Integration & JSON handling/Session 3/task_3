@@ -1,0 +1,176 @@
+3.<p>Extend `Product` with `double rating`, `List<String> tags` and a nullable `String? brand`. Fetch https://dummyjson.com/products?limit=30 and write
+`printCatalogueSummary(List<Product>)` that prints how many products have no brand, the best-rated product's title and rating, and every title with its price in ₹ 
+using `const double inrPerUnit = 83;`. Run it from a button and submit 'catalogue_app'. Hint: Some products have no `brand` key, so read it with `json['brand'] as 
+String?` and build tags with `List<String>.from(json['tags'])`.</p>
+
+lib/product.dart:--
+class Product {
+  int id;
+  String title;
+  double price;
+  String category;
+  String thumbnail;
+  double rating;
+  List<String> tags;
+  String? brand;
+
+  Product({
+    required this.id,
+    required this.title,
+    required this.price,
+    required this.category,
+    required this.thumbnail,
+    required this.rating,
+    required this.tags,
+    this.brand,
+  });
+
+  factory Product.fromJson(Map<String, dynamic> json) {
+    return Product(
+      id: json['id'] as int,
+      title: json['title'] as String,
+      price: (json['price'] as num).toDouble(),
+      category: json['category'] as String,
+      thumbnail: json['thumbnail'] as String,
+      rating: (json['rating'] as num).toDouble(),
+      tags: List<String>.from(json['tags']),
+      brand: json['brand'] as String?,
+    );
+  }
+}
+
+lib/product_api.dart:--
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'product.dart';
+
+Future<List<Product>> fetchProducts() async {
+  final url = Uri.parse(
+    'https://dummyjson.com/products?limit=30',
+  );
+
+  final response = await http.get(url);
+
+  if (response.statusCode == 200) {
+    final Map<String, dynamic> data = jsonDecode(response.body);
+
+    final List<dynamic> productsJson = data['products'];
+
+    return productsJson
+        .map((json) => Product.fromJson(json))
+        .toList();
+  } else {
+    throw Exception('Failed to load products');
+  }
+}
+
+void printCatalogueSummary(List<Product> products) {
+  const double inrPerUnit = 83;
+
+  int noBrandCount = products.where((p) => p.brand == null).length;
+
+  if (products.isEmpty) {
+    print('No products found.');
+    return;
+  }
+
+  Product bestRated = products.first;
+
+  for (final product in products) {
+    if (product.rating > bestRated.rating) {
+      bestRated = product;
+    }
+  }
+
+  print('========== CATALOGUE SUMMARY ==========');
+
+  print('Total Products: ${products.length}');
+  print('Products without brand: $noBrandCount');
+
+  print('\nBest Rated Product:');
+  print('Title: ${bestRated.title}');
+  print('Rating: ${bestRated.rating}');
+
+  print('\nProduct Prices in INR:');
+
+  for (final product in products) {
+    double priceInRupees = product.price * inrPerUnit;
+
+    print(
+      '${product.title} : ₹${priceInRupees.toStringAsFixed(2)}',
+    );
+  }
+
+  print('=======================================');
+}
+
+lib/main.dart:--
+import 'package:flutter/material.dart';
+import 'product.dart';
+import 'product_api.dart';
+
+void main() {
+  runApp(const CatalogueApp());
+}
+
+class CatalogueApp extends StatelessWidget {
+  const CatalogueApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: HomeScreen(),
+    );
+  }
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool isLoading = false;
+
+  Future<void> loadCatalogue() async {
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      List<Product> products = await fetchProducts();
+
+      printCatalogueSummary(products);
+    } catch (e) {
+      print('Error: $e');
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Catalogue App'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Center(
+        child: ElevatedButton(
+          onPressed: isLoading ? null : loadCatalogue,
+          child: Text(
+            isLoading ? 'Loading...' : 'Load Catalogue',
+          ),
+        ),
+      ),
+    );
+  }
+}
