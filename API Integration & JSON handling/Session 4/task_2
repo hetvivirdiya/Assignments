@@ -1,0 +1,88 @@
+2.<p>Add a loading state to `ProductListScreen`: a `bool isLoading` that starts as true, a centred `CircularProgressIndicator` until the products arrive, then the list
+. Temporarily put `await Future.delayed(const Duration(seconds: 2));` at the start of your loader, confirm the spinner shows for about 2 seconds,
+then remove the delay. Hint: Set `isLoading = false` inside the same setState that stores the products.</p>
+
+product_list_screen.dart:--
+import 'package:flutter/material.dart';
+import '../product.dart';
+import '../product_api.dart';
+
+class ProductListScreen extends StatefulWidget {
+  const ProductListScreen({super.key});
+
+  @override
+  State<ProductListScreen> createState() => _ProductListScreenState();
+}
+
+class _ProductListScreenState extends State<ProductListScreen> {
+  List<Product> products = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProducts();
+  }
+
+  Future<void> loadProducts() async {
+    try {
+      // Temporarily test the loading spinner.
+      await Future.delayed(const Duration(seconds: 2));
+
+      final result = await fetchProducts();
+
+      if (!mounted) return;
+
+      setState(() {
+        products = result;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      print('Error: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Product Catalogue'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : ListView.builder(
+              itemCount: products.length,
+              itemBuilder: (context, index) {
+                final product = products[index];
+
+                return Card(
+                  margin: const EdgeInsets.all(10),
+                  child: ListTile(
+                    leading: Image.network(
+                      product.thumbnail,
+                      width: 70,
+                      height: 70,
+                      fit: BoxFit.cover,
+                    ),
+                    title: Text(product.title),
+                    subtitle: Text(
+                      'Price: ₹${(product.price * 83).toStringAsFixed(2)}\n'
+                      'Category: ${product.category}',
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
