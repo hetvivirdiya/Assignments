@@ -1,0 +1,140 @@
+1.<p>Create a Flutter project named 'society_notice_board' for a society you invent in an Indian city, and build `NoticeFormScreen` in 'lib/notice_form_screen.dart':
+a Form with two TextFormFields, Title (required, at least 5 characters) and Message (required, at least 10 characters, `maxLines: 3`), and a 'Post Notice' button. When
+validation passes, print both values to the console. Test with title 'Hi' (error), message 'Short' (error) and one valid notice. Constraint: Make no network call yet.
+</p>
+
+notice_form_screen.dart:
+import 'package:flutter/material.dart';
+
+class NoticeFormScreen extends StatefulWidget {
+  const NoticeFormScreen({super.key});
+
+  @override
+  State<NoticeFormScreen> createState() => _NoticeFormScreenState();
+}
+
+class _NoticeFormScreenState extends State<NoticeFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  final TextEditingController titleController =
+      TextEditingController();
+
+  final TextEditingController messageController =
+      TextEditingController();
+
+  void submitNotice() {
+    if (_formKey.currentState!.validate()) {
+      final title = titleController.text;
+      final message = messageController.text;
+
+      print('Notice Title: $title');
+      print('Notice Message: $message');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Notice submitted successfully'),
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Post Society Notice'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              TextFormField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Title',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Title is required';
+                  }
+
+                  if (value.trim().length < 5) {
+                    return 'Title must be at least 5 characters';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 20),
+
+              TextFormField(
+                controller: messageController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Message',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Message is required';
+                  }
+
+                  if (value.trim().length < 10) {
+                    return 'Message must be at least 10 characters';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 20),
+
+              ElevatedButton(
+                onPressed: submitNotice,
+                child: const Text('Post Notice'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+lib/main.dart:
+import 'package:flutter/material.dart';
+import 'notice_form_screen.dart';
+
+void main() {
+  runApp(const SocietyNoticeBoard());
+}
+
+class SocietyNoticeBoard extends StatelessWidget {
+  const SocietyNoticeBoard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Society Notice Board',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+        useMaterial3: true,
+      ),
+      home: const NoticeFormScreen(),
+    );
+  }
+}
