@@ -1,0 +1,88 @@
+2.<p>Extend `getChecked` to stop waiting after 3 seconds with `.timeout(const Duration(seconds: 3))` and to turn a `TimeoutException` and a `SocketException` into 
+`ApiException`s with friendly messages. First call https://dummyjson.invalid/products without a catch, paste the raw error into ChatGPT, ask what it means, and word
+your SocketException message from its answer. Test in 'lib/status_test.dart' with that URL and https://dummyjson.com/products?delay=5000. Hint: Import `dart:async` 
+and `dart:io`; if `on SocketException` misses it, also catch `http.ClientException`.</p>
+
+api_client.dart:
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  final int? statusCode;
+  final String message;
+
+  ApiException({
+    this.statusCode,
+    required this.message,
+  });
+
+  @override
+  String toString() => message;
+}
+
+String getStatusMessage(int code) {
+  switch (code) {
+    case 400:
+      return 'Bad request. Please check your request.';
+    case 401:
+      return 'Unauthorized. Please check your access permissions.';
+    case 404:
+      return 'The requested resource could not be found.';
+    case 500:
+      return 'Server error. Please try again later.';
+    default:
+      return 'Request failed with status code $code.';
+  }
+}
+
+Future<http.Response> getChecked(Uri uri) async {
+  try {
+    final response = await http
+        .get(uri)
+        .timeout(const Duration(seconds: 3));
+
+    if (response.statusCode == 200) {
+      return response;
+    }
+
+    throw ApiException(
+      statusCode: response.statusCode,
+      message: getStatusMessage(response.statusCode),
+    );
+  } on TimeoutException {
+    throw ApiException(
+      message: 'The request took too long. Please try again.',
+    );
+  } on SocketException {
+    throw ApiException(
+      message: 'No internet connection or the server could not be reached. Check your connection and try again.',
+    );
+  } on http.ClientException {
+    throw ApiException(
+      message: 'Unable to connect to the server. Please check your internet connection.',
+    );
+  }
+}
+
+status_test.dart:
+import 'api_client.dart';
+
+Future<void> main() async {
+  final urls = [
+    Uri.parse('https://dummyjson.invalid/products'),
+    Uri.parse('https://dummyjson.com/products?delay=5000'),
+  ];
+
+  for (final url in urls) {
+    print('\nTesting: $url');
+
+    try {
+      final response = await getChecked(url);
+      print('Status Code: ${response.statusCode}');
+    } on ApiException catch (e) {
+      print('Error: ${e.message}');
+    }
+  }
+}
