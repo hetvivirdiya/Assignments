@@ -1,0 +1,112 @@
+1.<p>Run `flutter pub add sqflite path` in 'society_notice_board' and write 'lib/notice_db.dart': open 'notices.db' (version 1) with a `notices` table (`id INTEGER
+PRIMARY KEY`, `user_id INTEGER`, `title TEXT`, `body TEXT`, `saved_at TEXT`), plus `saveTower(int userId, List<Notice> notices)`, which deletes that tower's old rows 
+then inserts the new ones, and `loadTower(int userId)`. Test from a button: save Tower A, then print the stored row count (it must be 10). Constraint: Pass values
+through `whereArgs`; never join SQL strings.</p>
+
+Step 1: Install packages
+flutter pub add sqflite path
+
+Step 2: Create lib/notice_db.dart
+
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+import 'notice.dart';
+
+class NoticeDB {
+  static Database? db;
+
+  // Open database and create table
+  static Future<Database> getDatabase() async {
+    if (db != null) return db!;
+
+    String path = join(await getDatabasesPath(), 'notices.db');
+
+    db = await openDatabase(
+      path,
+      version: 1,
+      onCreate: (database, version) async {
+        await database.execute(
+          'CREATE TABLE notices ('
+          'id INTEGER PRIMARY KEY, '
+          'user_id INTEGER, '
+          'title TEXT, '
+          'body TEXT, '
+          'saved_at TEXT)'
+        );
+      },
+    );
+
+    return db!;
+  }
+
+  // Save notices for a tower
+  static Future<void> saveTower(
+      int userId, List<Notice> notices) async {
+
+    final database = await getDatabase();
+
+    String date = DateTime.now().toIso8601String();
+
+    // Delete old notices for this tower
+    await database.delete(
+      'notices',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
+
+    // Insert new notices
+    for (var notice in notices) {
+      await database.insert('notices', {
+        'id': notice.id,
+        'user_id': userId,
+        'title': notice.title,
+        'body': notice.body,
+        'saved_at': date,
+      });
+    }
+  }
+
+  // Load notices for a tower
+  static Future<List<Map<String, dynamic>>> loadTower(
+      int userId) async {
+
+    final database = await getDatabase();
+
+    return await database.query(
+      'notices',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'id ASC',
+    );
+  }
+
+  // Count notices
+  static Future<int> countTower(int userId) async {
+    final database = await getDatabase();
+
+    final result = await database.rawQuery(
+      'SELECT COUNT(*) FROM notices WHERE user_id = ?',
+      [userId],
+    );
+
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+}
+
+Step 3:lib/db_test.dart
+
+import 'notice_api.dart';
+import 'notice_db.dart';
+
+Future<void> main() async {
+  // Get Tower A notices from API
+  final notices = await fetchNotices(1);
+
+  // Save notices in SQLite
+  await NoticeDB.saveTower(1, notices);
+
+  // Count saved notices
+  final count = await NoticeDB.countTower(1);
+
+  print('Tower A stored rows: $count');
+}
