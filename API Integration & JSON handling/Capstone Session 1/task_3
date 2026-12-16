@@ -1,0 +1,201 @@
+3.<p>Add three OutlinedButtons, 'Tower A', 'Tower B' and 'Tower C', above the list; they load notices for `userId` 1, 2 and 3. Keep the selected tower in a state
+variable, highlight it, show the spinner while loading, and keep notices you posted at the top for every tower. Check that Tower B shows ids 11 to 20 and Tower C 
+shows ids 21 to 30, then submit 'society_notice_board'. Hint: Query parameter values must be Strings, so use `{'userId': '$userId'}`.</p>
+
+notice_board_screen.dart:
+
+import 'package:flutter/material.dart';
+import 'notice.dart';
+import 'notice_api.dart';
+import 'api_client.dart';
+import 'notice_form_screen.dart';
+
+class NoticeBoardScreen extends StatefulWidget {
+  const NoticeBoardScreen({super.key});
+
+  @override
+  State<NoticeBoardScreen> createState() => _NoticeBoardScreenState();
+}
+
+class _NoticeBoardScreenState extends State<NoticeBoardScreen> {
+  List<Notice> notices = [];
+  List<Notice> postedNotices = [];
+
+  int selectedTower = 1;
+  bool isLoading = true;
+  String? errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    loadNotices(1);
+  }
+
+  // Load notices for selected tower
+  Future<void> loadNotices(int userId) async {
+    setState(() {
+      selectedTower = userId;
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      final result = await fetchNotices(userId);
+
+      if (!mounted) return;
+
+      setState(() {
+        notices = result;
+        isLoading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = e.message;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = 'Unable to load notices.';
+        isLoading = false;
+      });
+    }
+  }
+
+  // Open form and add newly posted notice at the top
+  Future<void> addNotice() async {
+    final Notice? notice = await Navigator.push<Notice>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const NoticeFormScreen(),
+      ),
+    );
+
+    if (notice != null) {
+      setState(() {
+        postedNotices.insert(0, notice);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allNotices = [...postedNotices, ...notices];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Society Notice Board'),
+        actions: [
+          IconButton(
+            onPressed: addNotice,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+
+      body: Column(
+        children: [
+          const SizedBox(height: 10),
+
+          // Tower buttons
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              OutlinedButton(
+                onPressed: () => loadNotices(1),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: selectedTower == 1
+                      ? Colors.blue
+                      : Colors.white,
+                  foregroundColor: selectedTower == 1
+                      ? Colors.white
+                      : Colors.blue,
+                ),
+                child: const Text('Tower A'),
+              ),
+
+              OutlinedButton(
+                onPressed: () => loadNotices(2),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: selectedTower == 2
+                      ? Colors.blue
+                      : Colors.white,
+                  foregroundColor: selectedTower == 2
+                      ? Colors.white
+                      : Colors.blue,
+                ),
+                child: const Text('Tower B'),
+              ),
+
+              OutlinedButton(
+                onPressed: () => loadNotices(3),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: selectedTower == 3
+                      ? Colors.blue
+                      : Colors.white,
+                  foregroundColor: selectedTower == 3
+                      ? Colors.white
+                      : Colors.blue,
+                ),
+                child: const Text('Tower C'),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // Loading indicator
+          if (isLoading)
+            const Expanded(
+              child: Center(
+                child: CircularProgressIndicator(),
+              ),
+            )
+
+          // Error message
+          else if (errorMessage != null)
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(errorMessage!),
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      onPressed: () => loadNotices(selectedTower),
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+
+          // Display notices
+          else
+            Expanded(
+              child: ListView.builder(
+                itemCount: allNotices.length,
+                itemBuilder: (context, index) {
+                  final notice = allNotices[index];
+
+                  return Card(
+                    margin: const EdgeInsets.all(8),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        child: Text('${notice.id}'),
+                      ),
+                      title: Text(notice.title),
+                      subtitle: Text(notice.body),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
