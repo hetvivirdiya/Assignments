@@ -1,0 +1,263 @@
+3.<p>Finish the sync: add a refresh IconButton to the AppBar that re-fetches the selected tower, replaces its rows in SQLite and updates a 'Last synced: <time>' text 
+built from the saved date. If the fetch fails, keep the old rows and show a SnackBar 'Could not sync. Showing saved notices.' Test: refresh online (time changes),
+refresh offline (time stays, SnackBar shows), then restart the app and check the time persists. Submit 'society_notice_board'.</p>
+
+
+import 'package:flutter/material.dart';
+
+import 'notice.dart';
+import 'notice_api.dart';
+import 'notice_db.dart';
+import 'api_client.dart';
+import 'notice_form_screen.dart';
+
+class NoticeBoardScreen extends StatefulWidget {
+  const NoticeBoardScreen({super.key});
+
+  @override
+  State<NoticeBoardScreen> createState() =>
+      _NoticeBoardScreenState();
+}
+
+class _NoticeBoardScreenState extends State<NoticeBoardScreen> {
+  List<Notice> notices = [];
+  List<Notice> postedNotices = [];
+
+  int selectedTower = 1;
+  bool isLoading = true;
+  String? errorMessage;
+  DateTime? savedDate;
+
+  @override
+  void initState() {
+    super.initState();
+    loadNotices(1);
+  }
+
+  // Load notices from API or database
+  Future<void> loadNotices(int userId) async {
+    setState(() {
+      selectedTower = userId;
+      isLoading = true;
+      errorMessage = null;
+      savedDate = null;
+    });
+
+    try {
+      final result = await fetchNotices(userId);
+
+      // Save fresh notices in SQLite
+      await NoticeDB.saveTower(userId, result);
+
+      if (!mounted) return;
+
+      setState(() {
+        notices = result;
+        isLoading = false;
+        savedDate = DateTime.now();
+      });
+    } on ApiException catch (e) {
+      await loadOfflineNotices(userId, e.message);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = 'Something went wrong. Please try again.';
+        isLoading = false;
+      });
+    }
+  }
+
+  // Load old notices when internet is unavailable
+  Future<void> loadOfflineNotices(
+    int userId,
+    String message,
+  ) async {
+    final rows = await NoticeDB.loadTower(userId);
+
+    if (!mounted) return;
+
+    if (rows.isNotEmpty) {
+      setState(() {
+        notices = rows.map((row) {
+          return Notice(
+            id: row['id'],
+            title: row['title'],
+            body: row['body'],
+          );
+        }).toList();
+
+        savedDate = DateTime.parse(rows.first['saved_at']);
+        isLoading = false;
+        errorMessage = null;
+      });
+    } else {
+      setState(() {
+        notices = [];
+        errorMessage = message;
+        isLoading = false;
+      });
+    }
+  }
+
+  // Refresh selected tower
+  Future<void> refreshNotices() async {
+    try {
+      final result = await fetchNotices(selectedTower);
+
+      // Replace old rows with new rows
+      await NoticeDB.saveTower(selectedTower, result);
+
+      if (!mounted) return;
+
+      setState(() {
+        notices = result;
+        savedDate = DateTime.now();
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not sync. Showing saved notices.',
+          ),
+        ),
+      );
+
+      // Keep old notices and saved time unchanged.
+    }
+  }
+
+  // Open notice form
+  Future<void> addNotice() async {
+    final Notice? notice = await Navigator.push<Notice>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const NoticeFormScreen(),
+      ),
+    );
+
+    if (notice != null && mounted) {
+      setState(() {
+        postedNotices.insert(0, notice);
+      });
+    }
+  }
+
+  // Tower button
+  Widget towerButton(int id, String name) {
+    return OutlinedButton(
+      onPressed: isLoading ? null : () => loadNotices(id),
+      style: OutlinedButton.styleFrom(
+        backgroundColor:
+            selectedTower == id ? Colors.blue : Colors.white,
+        foregroundColor:
+            selectedTower == id ? Colors.white : Colors.blue,
+      ),
+      child: Text(name),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allNotices = [...postedNotices, ...notices];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Society Notice Board'),
+        actions: [
+          // Refresh button
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Sync notices',
+            onPressed: isLoading ? null : refreshNotices,
+          ),
+
+          IconButton(
+            onPressed: addNotice,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+
+      body: Column(
+        children: [
+          const SizedBox(height: 10),
+
+          // Tower buttons
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              towerButton(1, 'Tower A'),
+              towerButton(2, 'Tower B'),
+              towerButton(3, 'Tower C'),
+            ],
+          ),
+
+          // Last synced time
+          if (savedDate != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                'Last synced: '
+                '${TimeOfDay.fromDateTime(savedDate!).format(context)}',
+              ),
+            ),
+
+          // Offline banner
+          if (!isLoading && savedDate != null && errorMessage == null)
+            const SizedBox.shrink(),
+
+          // Loading
+          if (isLoading)
+            const Expanded(
+              child: Center(
+                child: CircularProgressIndicator(),
+              ),
+            )
+
+          // Error
+          else if (errorMessage != null)
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(errorMessage!),
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      onPressed: () => loadNotices(selectedTower),
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+
+          // Notice list
+          else
+            Expanded(
+              child: ListView.builder(
+                itemCount: allNotices.length,
+                itemBuilder: (context, index) {
+                  final notice = allNotices[index];
+
+                  return Card(
+                    margin: const EdgeInsets.all(8),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        child: Text('${notice.id}'),
+                      ),
+                      title: Text(notice.title),
+                      subtitle: Text(notice.body),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
