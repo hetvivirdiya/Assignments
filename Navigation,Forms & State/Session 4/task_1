@@ -1,0 +1,148 @@
+1.<p>Upgrade PassTypeScreen in 'fest_explorer' to return a `PassChoice` object (a small class with `name` and `price`) instead of a String. Use prices General ₹100,
+Workshop ₹300 and All-Access ₹500. EventDetailsScreen must show 'Total: ₹X', the event fee plus the pass price; a free event with the Workshop pass must read ₹300. 
+If you press the system back arrow without choosing, the earlier choice must stay. Constraint: Do not use a global variable to carry the result.</p>
+
+lib/models/pass_choice.dart:---
+
+class PassChoice {
+  String name;
+  int price;
+
+  PassChoice({
+    required this.name,
+    required this.price,
+  });
+}
+
+lib/screens/pass_type_screen.dart:---
+
+import 'package:flutter/material.dart';
+import '../models/pass_choice.dart';
+
+class PassTypeScreen extends StatelessWidget {
+  const PassTypeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Choose Pass')),
+      body: Column(
+        children: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(
+                context,
+                PassChoice(name: 'General', price: 100),
+              );
+            },
+            child: Text('General - ₹100'),
+          ),
+
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(
+                context,
+                PassChoice(name: 'Workshop', price: 300),
+              );
+            },
+            child: Text('Workshop - ₹300'),
+          ),
+
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(
+                context,
+                PassChoice(name: 'All-Access', price: 500),
+              );
+            },
+            child: Text('All-Access - ₹500'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+EventDetailsScreen.dart:----
+
+import 'package:flutter/material.dart';
+import '../models/pass_choice.dart';
+import 'pass_type_screen.dart';
+
+class Event {
+  String title;
+  int fee;
+
+  Event({
+    required this.title,
+    required this.fee,
+  });
+}
+
+class EventDetailsScreen extends StatefulWidget {
+  final Event event;
+
+  const EventDetailsScreen({
+    super.key,
+    required this.event,
+  });
+
+  @override
+  State<EventDetailsScreen> createState() =>
+      _EventDetailsScreenState();
+}
+
+class _EventDetailsScreenState
+    extends State<EventDetailsScreen> {
+  PassChoice? selectedPass;
+
+  Future<void> choosePass() async {
+    final result = await Navigator.push<PassChoice>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PassTypeScreen(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (result != null) {
+      setState(() {
+        selectedPass = result;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    int total = widget.event.fee +
+        (selectedPass?.price ?? 0);
+
+    return Scaffold(
+      appBar: AppBar(title: Text('Event Details')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(widget.event.title),
+
+            Text('Event Fee: ₹${widget.event.fee}'),
+
+            ElevatedButton(
+              onPressed: choosePass,
+              child: Text('Choose Pass'),
+            ),
+
+            Text(
+              selectedPass == null
+                  ? 'No pass selected'
+                  : 'Pass: ${selectedPass!.name}',
+            ),
+
+            Text('Total: ₹$total'),
+          ],
+        ),
+      ),
+    );
+  }
+}
