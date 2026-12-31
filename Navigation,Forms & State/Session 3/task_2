@@ -1,0 +1,243 @@
+2.<p>Make 'View Details' send the tapped Event: call `Navigator.pushNamed(context, AppRoutes.eventDetails, arguments: event)`. In EventDetailsScreen read it with 
+`ModalRoute.of(context)!.settings.arguments as Event` and show title, date, venue and the fee as 'Free' when it is 0, otherwise '₹250' style. Test with the first and
+the fourth event. Hint: Read the arguments inside `build`, where `context` is ready.</p>
+
+lib/models/event.dart:---
+class Event {
+  final String title;
+  final String date;
+  final String venue;
+  final int fee;
+
+  Event({
+    required this.title,
+    required this.date,
+    required this.venue,
+    required this.fee,
+  });
+}
+
+lib/routes/app_routes.dart:---
+class AppRoutes {
+  static const String events = '/';
+  static const String eventDetails = '/eventDetails';
+}
+
+lib/widgets/event_card.dart:---
+import 'package:flutter/material.dart';
+import '../models/event.dart';
+import '../routes/app_routes.dart';
+
+class EventCard extends StatelessWidget {
+  final Event event;
+
+  const EventCard({
+    super.key,
+    required this.event,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.all(10),
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              event.title,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text('Date: ${event.date}'),
+            Text('Venue: ${event.venue}'),
+            Text('Fee: ₹${event.fee}'),
+
+            const SizedBox(height: 10),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pushNamed(
+                  context,
+                  AppRoutes.eventDetails,
+                  arguments: event,
+                );
+              },
+              child: const Text('View Details'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+lib/screens/events_screen.dart:----
+import 'package:flutter/material.dart';
+import '../models/event.dart';
+import '../widgets/event_card.dart';
+
+class EventsScreen extends StatelessWidget {
+  EventsScreen({super.key});
+
+  final List<Event> events = [
+    Event(
+      title: 'Tech Innovation Summit',
+      date: '15 January 2027',
+      venue: 'Surat',
+      fee: 250,
+    ),
+
+    Event(
+      title: 'Music Fiesta',
+      date: '20 January 2027',
+      venue: 'Pune',
+      fee: 150,
+    ),
+
+    Event(
+      title: 'Art and Creativity Expo',
+      date: '25 January 2027',
+      venue: 'Surat',
+      fee: 0,
+    ),
+
+    Event(
+      title: 'Startup Business Meet',
+      date: '30 January 2027',
+      venue: 'Pune',
+      fee: 500,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Explorer Events'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            for (final e in events)
+              EventCard(event: e),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+lib/screens/event_details_screen.dart:----
+import 'package:flutter/material.dart';
+import '../models/event.dart';
+
+class EventDetailsScreen extends StatelessWidget {
+  const EventDetailsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+
+    final event =
+        ModalRoute.of(context)!.settings.arguments as Event;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Event Details'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              event.title,
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                color: Colors.deepPurple,
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            Text(
+              'Date: ${event.date}',
+              style: const TextStyle(fontSize: 18),
+            ),
+
+            const SizedBox(height: 15),
+
+            Text(
+              'Venue: ${event.venue}',
+              style: const TextStyle(fontSize: 18),
+            ),
+
+            const SizedBox(height: 15),
+
+            Text(
+              'Fee: ${event.fee == 0 ? 'Free' : '₹${event.fee}'}',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.deepPurple,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+lib/main.dart:---
+import 'package:flutter/material.dart';
+
+import 'screens/events_screen.dart';
+import 'screens/event_details_screen.dart';
+import 'routes/app_routes.dart';
+
+void main() {
+  runApp(const FestExplorerApp());
+}
+
+class FestExplorerApp extends StatelessWidget {
+  const FestExplorerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+
+      title: 'Fest Explorer',
+
+      theme: ThemeData(
+        primarySwatch: Colors.deepPurple,
+      ),
+
+      initialRoute: AppRoutes.events,
+
+      routes: {
+        AppRoutes.events: (context) => EventsScreen(),
+
+        AppRoutes.eventDetails: (context) =>
+            const EventDetailsScreen(),
+      },
+    );
+  }
+}
