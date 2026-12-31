@@ -1,0 +1,102 @@
+2.<p>Extend 'fest_explorer' so the navigation stack goes four screens deep: Home, Events, a new EventDetailsScreen opened by a 'Details' button on EventsScreen, and a
+new VenueScreen opened from EventDetailsScreen. Each of the three inner screens needs a 'Back' button that pops exactly one level, and the AppBar arrow must do the 
+same. Constraint: Details and Venue show fixed text only; do not pass any data yet.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(MaterialApp(home: HomeScreen()));
+}
+
+class HomeScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Home')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('See Events'),
+          onPressed: () {
+            Navigator.push(context,
+              MaterialPageRoute(
+                builder: (context) => EventsScreen()));
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class EventsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Events')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('College Events'),
+            ElevatedButton(
+              child: Text('Details'),
+              onPressed: () {
+                Navigator.push(context,
+                  MaterialPageRoute(
+                    builder: (context) => DetailsScreen()));
+              },
+            ),
+            ElevatedButton(
+              child: Text('Back'),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class DetailsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Details')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('Event Details'),
+            ElevatedButton(
+              child: Text('Venue'),
+              onPressed: () {
+                Navigator.push(context,
+                  MaterialPageRoute(
+                    builder: (context) => VenueScreen()));
+              },
+            ),
+            ElevatedButton(
+              child: Text('Back'),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class VenueScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Venue')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Back'),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+    );
+  }
+}
