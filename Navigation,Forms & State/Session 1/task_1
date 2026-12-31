@@ -1,0 +1,55 @@
+1.<p>Build a Flutter project named 'fest_explorer' for a fictional college fest of your choice. Create a HomeScreen showing the fest name and an ElevatedButton
+'See Events', and an EventsScreen with an AppBar titled 'Events' and a 'Back to Home' button. Open EventsScreen with `Navigator.push` and `MaterialPageRoute`, and 
+return with `Navigator.pop`. Constraint: Use only `Navigator.push` and `Navigator.pop`; show fixed text and do not pass any data between screens.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(MaterialApp(home: HomeScreen()));
+}
+
+class HomeScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('College Fest')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('Welcome to TechFest 2026'),
+            ElevatedButton(
+              child: Text('See Events'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => EventsScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class EventsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Events')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Back to Home'),
+          onPressed: () {
+            Navigator.pop(context);
+          },
+        ),
+      ),
+    );
+  }
+}
