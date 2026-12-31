@@ -1,0 +1,142 @@
+1.<p>Continue 'fest_hub'. Add the `provider` package, create `lib/models/app_user.dart` (name, email, password) and `lib/providers/auth_provider.dart`: `AuthProvider`
+holds one seeded fictional user, `currentUser`, `isLoggedIn`, `login(email, password)` returning bool and `logout()`. Add an `AuthGate` route '/gate' that shows Login
+or Dashboard by `isLoggedIn`; Splash goes there. Temporarily make Login's button log in the seeded user, and add a Logout action on Dashboard. Hint: If you missed the
+skeleton session, first build the three placeholder screens.</p>
+
+lib/models/app_user.dart:---
+
+class AppUser {
+  String name;
+  String email;
+  String password;
+
+  AppUser({
+    required this.name,
+    required this.email,
+    required this.password,
+  });
+}
+
+lib/providers/auth_provider.dart:--
+
+import 'package:flutter/material.dart';
+import '../models/app_user.dart';
+
+class AuthProvider extends ChangeNotifier {
+  AppUser? currentUser;
+
+  bool get isLoggedIn => currentUser != null;
+
+  final List<AppUser> users = [
+    AppUser(
+      name: 'Riya',
+      email: 'riya@gmail.com',
+      password: '123456',
+    ),
+  ];
+
+  bool login(String email, String password) {
+    for (var user in users) {
+      if (user.email == email &&
+          user.password == password) {
+        currentUser = user;
+        notifyListeners();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void logout() {
+    currentUser = null;
+    notifyListeners();
+  }
+}
+
+lib/main.dart:--
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'providers/auth_provider.dart';
+
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AuthProvider(),
+      child: MyApp(),
+    ),
+  );
+}
+
+class MyApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      initialRoute: '/splash',
+      routes: {
+        '/splash': (context) => SplashScreen(),
+        '/gate': (context) => AuthGate(),
+      },
+    );
+  }
+}
+
+class SplashScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    Future.delayed(Duration(seconds: 1), () {
+      Navigator.pushReplacementNamed(context, '/gate');
+    });
+
+    return Scaffold(
+      body: Center(child: Text('Fest Hub')),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    bool login = context.watch<AuthProvider>().isLoggedIn;
+
+    return login ? DashboardScreen() : LoginScreen();
+  }
+}
+
+class LoginScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Login')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Login'),
+          onPressed: () {
+            context.read<AuthProvider>().login(
+              'riya@gmail.com',
+              '123456',
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class DashboardScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Dashboard')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Logout'),
+          onPressed: () {
+            context.read<AuthProvider>().logout();
+          },
+        ),
+      ),
+    );
+  }
+}
