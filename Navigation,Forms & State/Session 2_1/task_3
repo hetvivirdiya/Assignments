@@ -1,0 +1,382 @@
+3.<p>Add a RegisterScreen ('/register') opened from a 'New here? Register' TextButton on Login. It has Name, Email and Password fields with validators, 
+`TextInputAction.next` focus moving, and disposed focus nodes. Add `register` to AuthProvider: it returns an error text if the email exists, otherwise adds the user 
+and logs in. Show the error under the form, and on success call `Navigator.pop(context)` so AuthGate shows the Dashboard. Constraint: Keep users in the provider's
+list only.</p>
+
+lib/models/app_user.dart:---
+
+class AppUser {
+  String name;
+  String email;
+  String password;
+
+  AppUser({
+    required this.name,
+    required this.email,
+    required this.password,
+  });
+}
+
+lib/providers/auth_provider.dart:----
+
+import 'package:flutter/material.dart';
+import '../models/app_user.dart';
+
+class AuthProvider extends ChangeNotifier {
+  List<AppUser> users = [
+    AppUser(
+      name: 'Riya',
+      email: 'riya@gmail.com',
+      password: '123456',
+    ),
+  ];
+
+  AppUser? currentUser;
+
+  bool get isLoggedIn => currentUser != null;
+
+  bool login(String email, String password) {
+    for (var user in users) {
+      if (user.email == email &&
+          user.password == password) {
+        currentUser = user;
+        notifyListeners();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String? register(String name, String email, String password) {
+    for (var user in users) {
+      if (user.email == email) {
+        return 'Email already exists';
+      }
+    }
+
+    AppUser newUser = AppUser(
+      name: name,
+      email: email,
+      password: password,
+    );
+
+    users.add(newUser);
+    currentUser = newUser;
+
+    notifyListeners();
+
+    return null;
+  }
+
+  void logout() {
+    currentUser = null;
+    notifyListeners();
+  }
+}
+
+lib/main.dart:---
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'providers/auth_provider.dart';
+
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (context) => AuthProvider(),
+      child: MyApp(),
+    ),
+  );
+}
+
+class MyApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      initialRoute: '/gate',
+      routes: {
+        '/gate': (context) => AuthGate(),
+        '/login': (context) => LoginScreen(),
+        '/register': (context) => RegisterScreen(),
+      },
+    );
+  }
+}
+
+// AUTH GATE
+class AuthGate extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    bool login = context.watch<AuthProvider>().isLoggedIn;
+
+    return login ? DashboardScreen() : LoginScreen();
+  }
+}
+
+// LOGIN SCREEN
+class LoginScreen extends StatefulWidget {
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final formKey = GlobalKey<FormState>();
+
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  String error = '';
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  void login() {
+    if (formKey.currentState!.validate()) {
+      bool success = context.read<AuthProvider>().login(
+        emailController.text,
+        passwordController.text,
+      );
+
+      setState(() {
+        error = success ? '' : 'Incorrect email or password';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Login')),
+      body: Padding(
+        padding: EdgeInsets.all(20),
+        child: Form(
+          key: formKey,
+          child: Column(
+            children: [
+              TextFormField(
+                controller: emailController,
+                decoration: InputDecoration(
+                  labelText: 'Email',
+                ),
+                validator: (value) {
+                  if (value == null ||
+                      !value.contains('@') ||
+                      !value.contains('.')) {
+                    return 'Enter valid email';
+                  }
+                  return null;
+                },
+              ),
+
+              TextFormField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                ),
+                validator: (value) {
+                  if (value == null || value.length < 6) {
+                    return 'Minimum 6 characters';
+                  }
+                  return null;
+                },
+              ),
+
+              SizedBox(height: 20),
+
+              ElevatedButton(
+                onPressed: login,
+                child: Text('Login'),
+              ),
+
+              Text(
+                error,
+                style: TextStyle(color: Colors.red),
+              ),
+
+              TextButton(
+                child: Text('New here? Register'),
+                onPressed: () {
+                  Navigator.pushNamed(context, '/register');
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// REGISTER SCREEN
+class RegisterScreen extends StatefulWidget {
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final formKey = GlobalKey<FormState>();
+
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  final nameFocus = FocusNode();
+  final emailFocus = FocusNode();
+  final passwordFocus = FocusNode();
+
+  String error = '';
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+
+    nameFocus.dispose();
+    emailFocus.dispose();
+    passwordFocus.dispose();
+
+    super.dispose();
+  }
+
+  void register() {
+    if (formKey.currentState!.validate()) {
+      String? result = context.read<AuthProvider>().register(
+        nameController.text,
+        emailController.text,
+        passwordController.text,
+      );
+
+      if (result != null) {
+        setState(() {
+          error = result;
+        });
+      } else {
+        Navigator.pop(context);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Register')),
+      body: Padding(
+        padding: EdgeInsets.all(20),
+        child: Form(
+          key: formKey,
+          child: Column(
+            children: [
+              // NAME FIELD
+              TextFormField(
+                controller: nameController,
+                focusNode: nameFocus,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                ),
+                onFieldSubmitted: (_) {
+                  FocusScope.of(context).requestFocus(emailFocus);
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Enter your name';
+                  }
+                  return null;
+                },
+              ),
+
+              // EMAIL FIELD
+              TextFormField(
+                controller: emailController,
+                focusNode: emailFocus,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: 'Email',
+                ),
+                onFieldSubmitted: (_) {
+                  FocusScope.of(context).requestFocus(passwordFocus);
+                },
+                validator: (value) {
+                  if (value == null ||
+                      !value.contains('@') ||
+                      !value.contains('.')) {
+                    return 'Enter valid email';
+                  }
+                  return null;
+                },
+              ),
+
+              // PASSWORD FIELD
+              TextFormField(
+                controller: passwordController,
+                focusNode: passwordFocus,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                ),
+                validator: (value) {
+                  if (value == null || value.length < 6) {
+                    return 'Password must be 6 characters';
+                  }
+                  return null;
+                },
+              ),
+
+              SizedBox(height: 20),
+
+              ElevatedButton(
+                onPressed: register,
+                child: Text('Register'),
+              ),
+
+              Text(
+                error,
+                style: TextStyle(color: Colors.red),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// DASHBOARD SCREEN
+class DashboardScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().currentUser;
+
+    return Scaffold(
+      appBar: AppBar(title: Text('Dashboard')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Hello, ${user?.name ?? 'Guest'}',
+              style: TextStyle(fontSize: 24),
+            ),
+
+            SizedBox(height: 20),
+
+            ElevatedButton(
+              child: Text('Logout'),
+              onPressed: () {
+                context.read<AuthProvider>().logout();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
