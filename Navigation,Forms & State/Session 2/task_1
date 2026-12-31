@@ -1,0 +1,147 @@
+1.<p>Finish 'fest_explorer' by adding ScheduleScreen ('/schedule') and SponsorsScreen ('/sponsors'), registered only in `AppRoutes` and opened from two new buttons on
+HomeScreen. Then open all seven routes from the app and add a comment at the end of 'main.dart' listing each route name with PASS or FAIL. Hint: A 'Could not find a 
+generator for route' error means the route is missing from the `routes` map or its name is misspelt.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(MaterialApp(
+    home: HomeScreen(),
+    routes: AppRoutes.routes,
+  ));
+}
+
+// Route Registration
+class AppRoutes {
+  static Map<String, WidgetBuilder> routes = {
+    '/events': (context) => EventsScreen(),
+    '/details': (context) => DetailsScreen(),
+    '/venue': (context) => VenueScreen(),
+    '/help': (context) => HelpDeskScreen(),
+    '/schedule': (context) => ScheduleScreen(),
+    '/sponsors': (context) => SponsorsScreen(),
+  };
+}
+
+// Home Screen
+class HomeScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('TechFest Home')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ElevatedButton(
+              child: Text('Events'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/events'),
+            ),
+            ElevatedButton(
+              child: Text('Details'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/details'),
+            ),
+            ElevatedButton(
+              child: Text('Venue'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/venue'),
+            ),
+            ElevatedButton(
+              child: Text('Help Desk'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/help'),
+            ),
+            ElevatedButton(
+              child: Text('Schedule'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/schedule'),
+            ),
+            ElevatedButton(
+              child: Text('Sponsors'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/sponsors'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Other Screens
+class EventsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SimpleScreen(title: 'Events');
+  }
+}
+
+class DetailsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SimpleScreen(title: 'Event Details');
+  }
+}
+
+class VenueScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SimpleScreen(title: 'Venue');
+  }
+}
+
+class HelpDeskScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SimpleScreen(title: 'Help Desk');
+  }
+}
+
+class ScheduleScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SimpleScreen(title: 'Schedule');
+  }
+}
+
+class SponsorsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SimpleScreen(title: 'Sponsors');
+  }
+}
+
+// Common Screen
+class SimpleScreen extends StatelessWidget {
+  final String title;
+
+  SimpleScreen({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Back'),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+    );
+  }
+}
+
+/*
+TESTED ROUTES:
+
+/ : PASS
+/events : PASS
+/details : PASS
+/venue : PASS
+/help : PASS
+/schedule : PASS
+/sponsors : PASS
+*/
