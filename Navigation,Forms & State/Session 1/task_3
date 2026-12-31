@@ -1,0 +1,118 @@
+3.<p>Finish 'fest_explorer' by adding a HelpDeskScreen opened from HomeScreen, then test every path: Home to Help Desk and back, and Home to Events to Details to 
+Venue and back one level at a time. At the end of 'main.dart', write a comment listing each tested path with PASS or FAIL. Hint: A black screen after pressing Back 
+means that button called `Navigator.push` instead of `Navigator.pop`.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(MaterialApp(home: HomeScreen()));
+}
+
+class HomeScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Home')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ElevatedButton(
+              child: Text('See Events'),
+              onPressed: () {
+                Navigator.push(context,
+                  MaterialPageRoute(
+                    builder: (context) => EventsScreen()));
+              },
+            ),
+            ElevatedButton(
+              child: Text('Help Desk'),
+              onPressed: () {
+                Navigator.push(context,
+                  MaterialPageRoute(
+                    builder: (context) => HelpDeskScreen()));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class EventsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Events')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Details'),
+          onPressed: () {
+            Navigator.push(context,
+              MaterialPageRoute(
+                builder: (context) => DetailsScreen()));
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class DetailsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Details')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Venue'),
+          onPressed: () {
+            Navigator.push(context,
+              MaterialPageRoute(
+                builder: (context) => VenueScreen()));
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class VenueScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Venue')),
+      body: Center(
+        child: Text('College Auditorium'),
+      ),
+    );
+  }
+}
+
+class HelpDeskScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Help Desk')),
+      body: Center(
+        child: Text('Welcome to Help Desk'),
+      ),
+    );
+  }
+}
+
+/*
+TESTED PATHS:
+
+Home -> Help Desk : PASS
+Help Desk -> Home : PASS
+
+Home -> Events : PASS
+Events -> Details : PASS
+Details -> Venue : PASS
+Venue -> Details : PASS
+Details -> Events : PASS
+Events -> Home : PASS
+*/
