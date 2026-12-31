@@ -1,0 +1,124 @@
+3.<p>Centralize route management in 'fest_explorer'. Create `lib/app_routes.dart` with a class `AppRoutes` that holds one `static const String` per route name (for 
+example `AppRoutes.events`) and a `static final Map<String, WidgetBuilder> routes`. MaterialApp must use `routes: AppRoutes.routes`, and every `pushNamed` call must
+use a constant. Constraint: No route string such as '/events' may appear in any screen file.</p>
+
+lib/app_routes.dart:----
+  
+import 'package:flutter/material.dart';
+
+import 'main.dart';
+
+class AppRoutes {
+  static const String home = '/';
+  static const String events = '/events';
+  static const String details = '/event_details';
+  static const String venue = '/venue';
+  static const String help = '/help_desk';
+
+  static final Map<String, WidgetBuilder> routes = {
+    home: (context) => HomeScreen(),
+    events: (context) => EventsScreen(),
+    details: (context) => DetailsScreen(),
+    venue: (context) => VenueScreen(),
+    help: (context) => HelpDeskScreen(),
+  };
+}
+
+lib/main.dart:---
+
+import 'package:flutter/material.dart';
+import 'app_routes.dart';
+
+void main() {
+  runApp(MaterialApp(
+    initialRoute: AppRoutes.home,
+    routes: AppRoutes.routes,
+  ));
+}
+
+// Home Screen
+class HomeScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Home')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ElevatedButton(
+              child: Text('Events'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, AppRoutes.events),
+            ),
+            ElevatedButton(
+              child: Text('Help Desk'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, AppRoutes.help),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Events Screen
+class EventsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Events')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Details'),
+          onPressed: () =>
+              Navigator.pushNamed(context, AppRoutes.details),
+        ),
+      ),
+    );
+  }
+}
+
+// Details Screen
+class DetailsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Details')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Venue'),
+          onPressed: () =>
+              Navigator.pushNamed(context, AppRoutes.venue),
+        ),
+      ),
+    );
+  }
+}
+
+// Venue Screen
+class VenueScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Venue')),
+      body: Center(
+        child: Text('College Auditorium'),
+      ),
+    );
+  }
+}
+
+// Help Desk Screen
+class HelpDeskScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Help Desk')),
+      body: Center(
+        child: Text('Welcome to Help Desk'),
+      ),
+    );
+  }
+}
