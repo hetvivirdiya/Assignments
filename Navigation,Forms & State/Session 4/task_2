@@ -1,0 +1,273 @@
+2.<p>Update the RegisterScreen ('/register') of 'fest_explorer' to show 'Confirm registration for <title> – ₹<total>?' with 'Confirm' and 'Cancel' buttons that return 
+true or false. Send title and total from EventDetailsScreen as a Map argument, and show 'Registration confirmed', 'Registration cancelled' or, when the back arrow 
+returns null, 'Registration pending'. Test all three outcomes, then submit the 'fest_explorer' folder. Hint: `Navigator.pushNamed<bool>` gives a `bool?`.</p>
+
+register_screen.dart:---
+
+import 'package:flutter/material.dart';
+
+class RegisterScreen extends StatelessWidget {
+  final String title;
+  final int total;
+
+  const RegisterScreen({
+    super.key,
+    required this.title,
+    required this.total,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Register')),
+      body: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'Confirm registration for $title – ₹$total?',
+          ),
+
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context, true);
+            },
+            child: const Text('Confirm'),
+          ),
+
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context, false);
+            },
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+ main.dart:--
+import 'package:flutter/material.dart';
+import 'home_screen.dart';
+import 'events_screen.dart';
+import 'event_details_screen.dart';
+import 'register_screen.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Explorer',
+
+      initialRoute: '/',
+
+      routes: {
+        '/': (context) => const HomeScreen(),
+
+        '/events': (context) => const EventsScreen(),
+
+        '/details': (context) {
+          final event =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>;
+
+          return EventDetailsScreen(
+            title: event['title'],
+            fee: event['fee'],
+          );
+        },
+
+        '/register': (context) {
+          final args =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>;
+
+          return RegisterScreen(
+            title: args['title'],
+            total: args['total'],
+          );
+        },
+      },
+    );
+  }
+}
+
+home_screen.dart:---
+import 'package:flutter/material.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Explorer'),
+        backgroundColor: Colors.blue,
+      ),
+
+      body: Center(
+        child: ElevatedButton(
+          onPressed: () {
+            Navigator.pushNamed(context, '/events');
+          },
+
+          child: const Text('View Events'),
+        ),
+      ),
+    );
+  }
+}
+
+events_screen.dart:---
+import 'package:flutter/material.dart';
+
+class EventsScreen extends StatelessWidget {
+  const EventsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Events'),
+      ),
+
+      body: ListView(
+        children: [
+          ListTile(
+            title: const Text('Music Festival'),
+            subtitle: const Text('₹200'),
+            trailing: const Icon(Icons.arrow_forward),
+
+            onTap: () {
+              Navigator.pushNamed(
+                context,
+                '/details',
+                arguments: {
+                  'title': 'Music Festival',
+                  'fee': 200,
+                },
+              );
+            },
+          ),
+
+          ListTile(
+            title: const Text('Dance Competition'),
+            subtitle: const Text('Free'),
+            trailing: const Icon(Icons.arrow_forward),
+
+            onTap: () {
+              Navigator.pushNamed(
+                context,
+                '/details',
+                arguments: {
+                  'title': 'Dance Competition',
+                  'fee': 0,
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+event_details_screen.dart:----
+import 'package:flutter/material.dart';
+
+class EventDetailsScreen extends StatefulWidget {
+  final String title;
+  final int fee;
+
+  const EventDetailsScreen({
+    super.key,
+    required this.title,
+    required this.fee,
+  });
+
+  @override
+  State<EventDetailsScreen> createState() =>
+      _EventDetailsScreenState();
+}
+
+class _EventDetailsScreenState
+    extends State<EventDetailsScreen> {
+
+  Future<void> registerEvent() async {
+
+    final result = await Navigator.pushNamed<bool>(
+      context,
+      '/register',
+
+      arguments: {
+        'title': widget.title,
+        'total': widget.fee,
+      },
+    );
+
+    if (!mounted) return;
+
+    String message;
+
+    if (result == true) {
+      message = 'Registration confirmed';
+    } else if (result == false) {
+      message = 'Registration cancelled';
+    } else {
+      message = 'Registration pending';
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Event Details'),
+      ),
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+
+            Text(
+              widget.title,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            Text(
+              'Event Fee: ₹${widget.fee}',
+              style: const TextStyle(fontSize: 18),
+            ),
+
+            const SizedBox(height: 20),
+
+            ElevatedButton(
+              onPressed: registerEvent,
+              child: const Text('Register'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
