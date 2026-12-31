@@ -1,0 +1,106 @@
+2.<p>Refactor 'fest_explorer' from direct screen calls to named routes. Register '/', '/events', '/event_details', '/venue' and '/help_desk' in `MaterialApp(routes: 
+{...})`, and replace every `Navigator.push` that uses `MaterialPageRoute` with `Navigator.pushNamed`. Keep `Navigator.pop` for going back. Hint: When `routes`
+contains '/', remove the `home:` property from MaterialApp, otherwise Flutter throws an assertion error.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(MaterialApp(
+    initialRoute: '/',
+    routes: {
+      '/': (context) => HomeScreen(),
+      '/events': (context) => EventsScreen(),
+      '/event_details': (context) => DetailsScreen(),
+      '/venue': (context) => VenueScreen(),
+      '/help_desk': (context) => HelpDeskScreen(),
+    },
+  ));
+}
+
+// Home Screen
+class HomeScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Home')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ElevatedButton(
+              child: Text('Events'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/events'),
+            ),
+            ElevatedButton(
+              child: Text('Help Desk'),
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/help_desk'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Events Screen
+class EventsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Events')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Details'),
+          onPressed: () =>
+              Navigator.pushNamed(context, '/event_details'),
+        ),
+      ),
+    );
+  }
+}
+
+// Details Screen
+class DetailsScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Event Details')),
+      body: Center(
+        child: ElevatedButton(
+          child: Text('Venue'),
+          onPressed: () =>
+              Navigator.pushNamed(context, '/venue'),
+        ),
+      ),
+    );
+  }
+}
+
+// Venue Screen
+class VenueScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Venue')),
+      body: Center(
+        child: Text('College Auditorium'),
+      ),
+    );
+  }
+}
+
+// Help Desk Screen
+class HelpDeskScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Help Desk')),
+      body: Center(
+        child: Text('Welcome to Help Desk'),
+      ),
+    );
+  }
+}
