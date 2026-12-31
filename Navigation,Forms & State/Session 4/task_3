@@ -1,0 +1,271 @@
+3.<p>Continue 'fest_explorer' (the version with named routes and Event arguments). Add a PassTypeScreen registered as '/pass_type' with three ElevatedButtons:
+'General', 'Workshop' and 'All-Access'. Add a 'Choose Pass' button on EventDetailsScreen that opens it with `await Navigator.pushNamed<String>(...)`, then shows 'Pass
+chosen: <label>'. Each button returns its label with `Navigator.pop(context, label)`. Hint: EventDetailsScreen must become a StatefulWidget; after the await, check 
+`if (!mounted) return;` before `setState`. If you missed the earlier sessions, first build Home, Events and Details screens with named routes.</p>
+
+main.dart:---
+import 'package:flutter/material.dart';
+import 'home_screen.dart';
+import 'events_screen.dart';
+import 'event_details_screen.dart';
+import 'pass_type_screen.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Explorer',
+
+      initialRoute: '/',
+
+      routes: {
+        '/': (context) => const HomeScreen(),
+
+        '/events': (context) => const EventsScreen(),
+
+        '/details': (context) {
+          final event =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>;
+
+          return EventDetailsScreen(
+            title: event['title'],
+            fee: event['fee'],
+          );
+        },
+
+        '/pass_type': (context) => const PassTypeScreen(),
+      },
+    );
+  }
+}
+
+home_screen.dart:---
+import 'package:flutter/material.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Explorer'),
+        backgroundColor: Colors.blue,
+      ),
+
+      body: Center(
+        child: ElevatedButton(
+          onPressed: () {
+            Navigator.pushNamed(context, '/events');
+          },
+
+          child: const Text('View Events'),
+        ),
+      ),
+    );
+  }
+}
+
+events_screen.dart:--
+import 'package:flutter/material.dart';
+
+class EventsScreen extends StatelessWidget {
+  const EventsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Events'),
+      ),
+
+      body: ListView(
+        children: [
+          ListTile(
+            title: const Text('Music Festival'),
+            subtitle: const Text('₹200'),
+
+            onTap: () {
+              Navigator.pushNamed(
+                context,
+                '/details',
+                arguments: {
+                  'title': 'Music Festival',
+                  'fee': 200,
+                },
+              );
+            },
+          ),
+
+          ListTile(
+            title: const Text('Dance Competition'),
+            subtitle: const Text('Free'),
+
+            onTap: () {
+              Navigator.pushNamed(
+                context,
+                '/details',
+                arguments: {
+                  'title': 'Dance Competition',
+                  'fee': 0,
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+pass_type_screen.dart:--
+import 'package:flutter/material.dart';
+
+class PassTypeScreen extends StatelessWidget {
+  const PassTypeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Choose Pass'),
+        backgroundColor: Colors.blue,
+      ),
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context, 'General');
+              },
+              child: const Text('General'),
+            ),
+
+            const SizedBox(height: 15),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context, 'Workshop');
+              },
+              child: const Text('Workshop'),
+            ),
+
+            const SizedBox(height: 15),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context, 'All-Access');
+              },
+              child: const Text('All-Access'),
+            ),
+
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+event_details_screen.dart:----
+import 'package:flutter/material.dart';
+
+class EventDetailsScreen extends StatefulWidget {
+  final String title;
+  final int fee;
+
+  const EventDetailsScreen({
+    super.key,
+    required this.title,
+    required this.fee,
+  });
+
+  @override
+  State<EventDetailsScreen> createState() =>
+      _EventDetailsScreenState();
+}
+
+class _EventDetailsScreenState
+    extends State<EventDetailsScreen> {
+
+  String selectedPass = '';
+
+  Future<void> choosePass() async {
+
+    final result = await Navigator.pushNamed<String>(
+      context,
+      '/pass_type',
+    );
+
+    if (!mounted) return;
+
+    if (result != null) {
+      setState(() {
+        selectedPass = result;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Event Details'),
+        backgroundColor: Colors.blue,
+      ),
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+
+            Text(
+              widget.title,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            Text(
+              'Event Fee: ₹${widget.fee}',
+              style: const TextStyle(fontSize: 18),
+            ),
+
+            const SizedBox(height: 20),
+
+            ElevatedButton(
+              onPressed: choosePass,
+              child: const Text('Choose Pass'),
+            ),
+
+            const SizedBox(height: 20),
+
+            if (selectedPass.isNotEmpty)
+              Text(
+                'Pass chosen: $selectedPass',
+                style: const TextStyle(
+                  fontSize: 20,
+                  color: Colors.green,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+          ],
+        ),
+      ),
+    );
+  }
+}
