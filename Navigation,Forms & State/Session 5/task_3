@@ -1,0 +1,141 @@
+3.<p>Add a plain `TextField` (not a TextFormField) labelled 'Volunteer code (optional)' below the Form in 'fest_forms'. Use its `onChanged` to show live text 'Code 
+length: N' under it. Test by typing 'FEST27' and then deleting two characters. Hint: `onChanged` gives the current text; store `value.length` inside `setState`.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestFormsApp());
+}
+
+class FestFormsApp extends StatelessWidget {
+  const FestFormsApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: const LoginScreen(),
+    );
+  }
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+
+  final _formKey = GlobalKey<FormState>();
+
+  bool _hidePassword = true;
+
+  // Volunteer code length
+  int _codeLength = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Portal Login'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: Column(
+          children: [
+
+            // Login Form
+            Form(
+              key: _formKey,
+
+              child: Column(
+                children: [
+
+                  // Email Field
+                  TextFormField(
+                    keyboardType: TextInputType.emailAddress,
+
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      prefixIcon: Icon(Icons.email),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Password Field
+                  TextFormField(
+                    obscureText: _hidePassword,
+
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock),
+
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _hidePassword
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                        ),
+
+                        onPressed: () {
+                          setState(() {
+                            _hidePassword = !_hidePassword;
+                          });
+                        },
+                      ),
+
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  ElevatedButton(
+                    onPressed: () {},
+                    child: const Text('Login'),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // Volunteer Code TextField
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Volunteer code (optional)',
+                prefixIcon: Icon(Icons.badge),
+                border: OutlineInputBorder(),
+              ),
+
+              onChanged: (value) {
+                setState(() {
+                  _codeLength = value.length;
+                });
+              },
+            ),
+
+            const SizedBox(height: 8),
+
+            // Live Character Counter
+            Text(
+              'Code length: $_codeLength',
+              style: const TextStyle(
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
