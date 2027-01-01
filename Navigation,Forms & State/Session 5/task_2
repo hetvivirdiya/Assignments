@@ -1,0 +1,115 @@
+2.<p>Add a show/hide toggle to the Password field in 'fest_forms': a suffix `IconButton` that switches between `Icons.visibility` and `Icons.visibility_off` and flips
+`obscureText` with `setState`. The password must start hidden. Constraint: Use one `bool` named `_hidePassword`; do not create a second password field.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestFormsApp());
+}
+
+class FestFormsApp extends StatelessWidget {
+  const FestFormsApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: const LoginScreen(),
+    );
+  }
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+
+  final _formKey = GlobalKey<FormState>();
+
+  // Password hidden by default
+  bool _hidePassword = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Portal Login'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: Form(
+          key: _formKey,
+
+          child: Column(
+            children: [
+
+              // Email Field
+              TextFormField(
+                keyboardType: TextInputType.emailAddress,
+
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // Password Field
+              TextFormField(
+                obscureText: _hidePassword,
+
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: const Icon(Icons.lock),
+
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _hidePassword
+                          ? Icons.visibility
+                          : Icons.visibility_off,
+                    ),
+
+                    onPressed: () {
+                      setState(() {
+                        _hidePassword = !_hidePassword;
+                      });
+                    },
+                  ),
+
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              ElevatedButton(
+                onPressed: () {
+                  if (_formKey.currentState!.validate()) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Login button pressed'),
+                      ),
+                    );
+                  }
+                },
+
+                child: const Text('Login'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
