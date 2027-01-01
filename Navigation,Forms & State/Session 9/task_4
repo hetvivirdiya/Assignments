@@ -1,0 +1,234 @@
+4.<p>Finish 'fest_cart' by stopping the same pass from being added twice: in CatalogueScreen, an 'Add' button becomes 'Added' and disabled (`onPressed: null`) when
+that pass is in the cart, and works again after removal on CartScreen. Test: add all four, remove Workshop, check the total reads ₹800, add it again, then submit the
+folder. Hint: `contains` compares object identity, so define the four passes once in a top-level list.</p>
+
+lib/providers/cart_provider.dart:----
+import 'package:flutter/material.dart';
+import '../models/fest_pass.dart';
+
+class CartProvider extends ChangeNotifier {
+  final List<FestPass> _items = [];
+
+  List<FestPass> get items => List.unmodifiable(_items);
+
+  int get total {
+    return _items.fold(0, (sum, pass) => sum + pass.price);
+  }
+
+  void add(FestPass pass) {
+    if (!_items.contains(pass)) {
+      _items.add(pass);
+      notifyListeners();
+    }
+  }
+
+  void remove(FestPass pass) {
+    _items.remove(pass);
+    notifyListeners();
+  }
+}
+
+lib/main.dart:---
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'models/fest_pass.dart';
+import 'providers/cart_provider.dart';
+
+// Define each pass only once.
+final List<FestPass> festPasses = [
+  FestPass(name: 'Day-1 Pass', price: 150),
+  FestPass(name: 'Day-2 Pass', price: 150),
+  FestPass(name: 'Workshop Pass', price: 300),
+  FestPass(name: 'All-Access Pass', price: 500),
+];
+
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (context) => CartProvider(),
+      child: const FestCartApp(),
+    ),
+  );
+}
+
+class FestCartApp extends StatelessWidget {
+  const FestCartApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Cart',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.deepPurple,
+        ),
+        useMaterial3: true,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}
+
+// HOME SCREEN
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Pass Shop'),
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Passes in cart: ${cart.items.length}',
+              style: const TextStyle(fontSize: 22),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CatalogueScreen(),
+                  ),
+                );
+              },
+              child: const Text('Open Catalogue'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// CATALOGUE SCREEN
+class CatalogueScreen extends StatelessWidget {
+  const CatalogueScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Catalogue (${cart.items.length})'),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              itemCount: festPasses.length,
+              itemBuilder: (context, index) {
+                final pass = festPasses[index];
+
+                final isAdded = cart.items.contains(pass);
+
+                return ListTile(
+                  title: Text(pass.name),
+                  subtitle: Text('₹${pass.price}'),
+                  trailing: ElevatedButton(
+                    onPressed: isAdded
+                        ? null
+                        : () {
+                            context.read<CartProvider>().add(pass);
+                          },
+                    child: Text(
+                      isAdded ? 'Added' : 'Add',
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CartScreen(),
+                  ),
+                );
+              },
+              child: const Text('View Cart'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// CART SCREEN
+class CartScreen extends StatelessWidget {
+  const CartScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Cart'),
+      ),
+      body: Consumer<CartProvider>(
+        builder: (context, cart, child) {
+          return Column(
+            children: [
+              Expanded(
+                child: cart.items.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Cart is empty',
+                          style: TextStyle(fontSize: 20),
+                        ),
+                      )
+                    : ListView(
+                        children: [
+                          for (final p in cart.items)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ListTile(
+                                    title: Text(p.name),
+                                    subtitle: Text('₹${p.price}'),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    context
+                                        .read<CartProvider>()
+                                        .remove(p);
+                                  },
+                                  child: const Text('Remove'),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Total: ₹${cart.total}',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
