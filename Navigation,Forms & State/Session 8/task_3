@@ -1,0 +1,263 @@
+3.<p>Show how often `initState` runs in 'fest_volunteer'. Keep a top-level `int openCount = 0`, add 1 to it inside `initState()`, and show 'Form opened N time(s)' on
+the screen. Add a 'Tap counter' button that increases a separate counter with `setState`. Open the form three times and tap five times: the form count must read 3 and
+not change during taps.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestVolunteerApp());
+}
+
+// SAVED PROFILE
+Map<String, String> savedProfile = {
+  'name': 'Riya Mehta',
+  'college': 'ABC College',
+  'phone': '9876543210',
+};
+
+// GLOBAL OPEN COUNT
+int openCount = 0;
+
+class FestVolunteerApp extends StatelessWidget {
+  const FestVolunteerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Volunteer',
+      home: const HomeScreen(),
+    );
+  }
+}
+
+// HOME SCREEN
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Home'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+
+            const Icon(
+              Icons.celebration,
+              size: 80,
+              color: Colors.deepPurple,
+            ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              'Welcome to Fest Portal',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        const VolunteerScreen(),
+                  ),
+                );
+              },
+
+              child: const Text('Volunteer Sign-up'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// VOLUNTEER SCREEN
+class VolunteerScreen extends StatefulWidget {
+  const VolunteerScreen({super.key});
+
+  @override
+  State<VolunteerScreen> createState() =>
+      _VolunteerScreenState();
+}
+
+class _VolunteerScreenState extends State<VolunteerScreen> {
+
+  // CONTROLLERS
+  final TextEditingController _nameController =
+      TextEditingController();
+
+  final TextEditingController _collegeController =
+      TextEditingController();
+
+  final TextEditingController _phoneController =
+      TextEditingController();
+
+  // FOCUS NODES
+  final FocusNode _nameFocus = FocusNode();
+
+  final FocusNode _collegeFocus = FocusNode();
+
+  final FocusNode _phoneFocus = FocusNode();
+
+  // SEPARATE TAP COUNTER
+  int _tapCount = 0;
+
+  // INIT STATE
+  @override
+  void initState() {
+    super.initState();
+
+    // INCREASE FORM OPEN COUNT
+    openCount++;
+
+    // LOAD SAVED PROFILE
+    _nameController.text =
+        savedProfile['name'] ?? '';
+
+    _collegeController.text =
+        savedProfile['college'] ?? '';
+
+    _phoneController.text =
+        savedProfile['phone'] ?? '';
+  }
+
+  // DISPOSE METHOD
+  @override
+  void dispose() {
+
+    _nameController.dispose();
+    _collegeController.dispose();
+    _phoneController.dispose();
+
+    _nameFocus.dispose();
+    _collegeFocus.dispose();
+    _phoneFocus.dispose();
+
+    print('VolunteerScreen disposed');
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Volunteer Sign-up'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+
+              const Text(
+                'Volunteer Details',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // NAME
+              TextField(
+                controller: _nameController,
+                focusNode: _nameFocus,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // COLLEGE
+              TextField(
+                controller: _collegeController,
+                focusNode: _collegeFocus,
+                decoration: const InputDecoration(
+                  labelText: 'College',
+                  prefixIcon: Icon(Icons.school),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // PHONE
+              TextField(
+                controller: _phoneController,
+                focusNode: _phoneFocus,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone',
+                  prefixIcon: Icon(Icons.phone),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              // FORM OPEN COUNT
+              Text(
+                'Form opened $openCount time(s)',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.deepPurple,
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // TAP COUNTER BUTTON
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    _tapCount++;
+                  });
+                },
+
+                child: const Text('Tap counter'),
+              ),
+
+              const SizedBox(height: 15),
+
+              // TAP COUNT DISPLAY
+              Text(
+                'Tap count: $_tapCount',
+                style: const TextStyle(
+                  fontSize: 18,
+                  color: Colors.green,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
