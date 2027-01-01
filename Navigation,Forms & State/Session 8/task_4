@@ -1,0 +1,355 @@
+4.<p>Finish 'fest_volunteer' with a 'Save Profile' button that writes the three controller texts back into `savedProfile`, so a reopened form is pre-filled by 
+`initState`. Test: change the name, press Save, go Back and reopen; then change it again without saving, go Back and reopen. The first saved name must appear. Submit
+the folder.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestVolunteerApp());
+}
+
+// GLOBAL SAVED PROFILE
+Map<String, String> savedProfile = {
+  'name': 'Riya Mehta',
+  'college': 'ABC College',
+  'phone': '9876543210',
+};
+
+// GLOBAL OPEN COUNT
+int openCount = 0;
+
+class FestVolunteerApp extends StatelessWidget {
+  const FestVolunteerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Volunteer',
+      theme: ThemeData(
+        primarySwatch: Colors.deepPurple,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}
+
+// HOME SCREEN
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Home'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+
+            const Icon(
+              Icons.celebration,
+              size: 80,
+              color: Colors.deepPurple,
+            ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              'Welcome to Fest Portal',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            // VOLUNTEER SIGN-UP BUTTON
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        const VolunteerScreen(),
+                  ),
+                );
+              },
+
+              child: const Text('Volunteer Sign-up'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// VOLUNTEER SCREEN
+class VolunteerScreen extends StatefulWidget {
+  const VolunteerScreen({super.key});
+
+  @override
+  State<VolunteerScreen> createState() =>
+      _VolunteerScreenState();
+}
+
+class _VolunteerScreenState extends State<VolunteerScreen> {
+
+  // TEXT EDITING CONTROLLERS
+  final TextEditingController _nameController =
+      TextEditingController();
+
+  final TextEditingController _collegeController =
+      TextEditingController();
+
+  final TextEditingController _phoneController =
+      TextEditingController();
+
+  // FOCUS NODES
+  final FocusNode _nameFocus = FocusNode();
+
+  final FocusNode _collegeFocus = FocusNode();
+
+  final FocusNode _phoneFocus = FocusNode();
+
+  // TAP COUNTER
+  int _tapCount = 0;
+
+  // SAVE MESSAGE
+  String _saveMessage = '';
+
+  // INIT STATE
+  @override
+  void initState() {
+    super.initState();
+
+    // INCREASE OPEN COUNT
+    openCount++;
+
+    // LOAD SAVED PROFILE
+    _nameController.text =
+        savedProfile['name'] ?? '';
+
+    _collegeController.text =
+        savedProfile['college'] ?? '';
+
+    _phoneController.text =
+        savedProfile['phone'] ?? '';
+  }
+
+  // SAVE PROFILE METHOD
+  void _saveProfile() {
+
+    // STORE CONTROLLER VALUES IN MAP
+    savedProfile['name'] = _nameController.text;
+
+    savedProfile['college'] = _collegeController.text;
+
+    savedProfile['phone'] = _phoneController.text;
+
+    setState(() {
+      _saveMessage = 'Profile saved successfully!';
+    });
+  }
+
+  // DISPOSE METHOD
+  @override
+  void dispose() {
+
+    // DISPOSE CONTROLLERS
+    _nameController.dispose();
+
+    _collegeController.dispose();
+
+    _phoneController.dispose();
+
+    // DISPOSE FOCUS NODES
+    _nameFocus.dispose();
+
+    _collegeFocus.dispose();
+
+    _phoneFocus.dispose();
+
+    print('VolunteerScreen disposed');
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Volunteer Registration'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+
+              // ICON
+              const Icon(
+                Icons.volunteer_activism,
+                size: 70,
+                color: Colors.deepPurple,
+              ),
+
+              const SizedBox(height: 15),
+
+              // HEADING
+              const Text(
+                'Volunteer Details',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // NAME FIELD
+              TextField(
+                controller: _nameController,
+                focusNode: _nameFocus,
+
+                keyboardType: TextInputType.name,
+
+                textCapitalization:
+                    TextCapitalization.words,
+
+                textInputAction: TextInputAction.next,
+
+                onSubmitted: (_) {
+                  _collegeFocus.requestFocus();
+                },
+
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // COLLEGE FIELD
+              TextField(
+                controller: _collegeController,
+                focusNode: _collegeFocus,
+
+                keyboardType: TextInputType.text,
+
+                textInputAction: TextInputAction.next,
+
+                onSubmitted: (_) {
+                  _phoneFocus.requestFocus();
+                },
+
+                decoration: const InputDecoration(
+                  labelText: 'College',
+                  prefixIcon: Icon(Icons.school),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // PHONE FIELD
+              TextField(
+                controller: _phoneController,
+                focusNode: _phoneFocus,
+
+                keyboardType: TextInputType.phone,
+
+                textInputAction: TextInputAction.done,
+
+                onSubmitted: (_) {
+                  FocusScope.of(context).unfocus();
+                },
+
+                decoration: const InputDecoration(
+                  labelText: 'Phone',
+                  prefixIcon: Icon(Icons.phone),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // SAVE PROFILE BUTTON
+              SizedBox(
+                width: double.infinity,
+
+                child: ElevatedButton(
+                  onPressed: _saveProfile,
+
+                  child: const Text('Save Profile'),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // SAVE MESSAGE
+              Text(
+                _saveMessage,
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: Colors.green,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // FORM OPEN COUNT
+              Text(
+                'Form opened $openCount time(s)',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.deepPurple,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              // TAP COUNTER BUTTON
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    _tapCount++;
+                  });
+                },
+
+                child: const Text('Tap counter'),
+              ),
+
+              const SizedBox(height: 10),
+
+              // TAP COUNTER DISPLAY
+              Text(
+                'Tap count: $_tapCount',
+                style: const TextStyle(
+                  fontSize: 18,
+                  color: Colors.green,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
