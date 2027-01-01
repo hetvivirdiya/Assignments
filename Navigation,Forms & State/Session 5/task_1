@@ -1,0 +1,101 @@
+1.<p>Build a Flutter project named 'fest_forms' with a LoginScreen for a fictional fest portal. Use a `Form` with a `GlobalKey<FormState>` and two `TextFormField` 
+widgets: Email (`TextInputType.emailAddress`) and Password (`obscureText: true`). Give each an `InputDecoration` with `labelText`, a `prefixIcon` and 
+`OutlineInputBorder`, and add a 'Login' ElevatedButton 16 pixels below. Hint: Create the key as a field of the State class of a StatefulWidget so it survives
+rebuilds.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestFormsApp());
+}
+
+class FestFormsApp extends StatelessWidget {
+  const FestFormsApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: const LoginScreen(),
+    );
+  }
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+
+  // Global Form Key
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Portal Login'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: Form(
+          key: _formKey,
+
+          child: Column(
+            children: [
+
+              // Email Field
+              TextFormField(
+                keyboardType: TextInputType.emailAddress,
+
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // Password Field
+              TextFormField(
+                obscureText: true,
+
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: Icon(Icons.lock),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Login Button
+              ElevatedButton(
+                onPressed: () {
+                  if (_formKey.currentState!.validate()) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Login button pressed'),
+                      ),
+                    );
+                  }
+                },
+
+                child: const Text('Login'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
