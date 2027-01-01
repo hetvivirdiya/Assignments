@@ -1,0 +1,135 @@
+1.<p>Create a new Flutter project named 'fest_hub', the skeleton of your own fictional college-fest app. Inside `lib/` make the folders `screens/`, `widgets/`, 
+`models/` and `providers/`, and put `splash_screen.dart`, `login_screen.dart` and `dashboard_screen.dart` in `screens/`. Each shows its screen name, an Icon and your
+fest's name. Start 'main.dart' with a comment naming your fest and its three screens. Constraint: Splash and Dashboard are StatelessWidgets; Login is a 
+StatefulWidget.</p>
+
+lib/screens/splash_screen.dart:--
+import 'package:flutter/material.dart';
+
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('VIBRANCE 2027'),
+      ),
+      body: const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.celebration,
+              size: 80,
+            ),
+            SizedBox(height: 20),
+            Text(
+              'Splash Screen',
+              style: TextStyle(fontSize: 24),
+            ),
+            SizedBox(height: 10),
+            Text('VIBRANCE 2027'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+lib/screens/login_screen.dart:---
+import 'package:flutter/material.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('VIBRANCE 2027'),
+      ),
+      body: const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.login,
+              size: 80,
+            ),
+            SizedBox(height: 20),
+            Text(
+              'Login Screen',
+              style: TextStyle(fontSize: 24),
+            ),
+            SizedBox(height: 10),
+            Text('VIBRANCE 2027'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+lib/screens/dashboard_screen.dart:---
+import 'package:flutter/material.dart';
+
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('VIBRANCE 2027'),
+      ),
+      body: const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.dashboard,
+              size: 80,
+            ),
+            SizedBox(height: 20),
+            Text(
+              'Dashboard Screen',
+              style: TextStyle(fontSize: 24),
+            ),
+            SizedBox(height: 10),
+            Text('VIBRANCE 2027'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+lib/main.dart:----
+// Fest Name: VIBRANCE 2027
+// Screens: SplashScreen, LoginScreen, DashboardScreen
+
+import 'package:flutter/material.dart';
+
+import 'screens/splash_screen.dart';
+
+void main() {
+  runApp(const FestHubApp());
+}
+
+class FestHubApp extends StatelessWidget {
+  const FestHubApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: SplashScreen(),
+    );
+  }
+}
