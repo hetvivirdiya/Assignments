@@ -1,0 +1,154 @@
+1.<p>Build a Flutter project named 'fest_volunteer' with a VolunteerScreen for your fictional fest. It has three `TextField`s (Name, College, Phone), each with its 
+own `TextEditingController`, and a 'Show Summary' button that displays 'Name – College – Phone' in a Text widget below, built from each controller's `.text`.
+Hint: Create the controllers as fields of the State class of a StatefulWidget, and call `setState` when you show the summary.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestVolunteerApp());
+}
+
+class FestVolunteerApp extends StatelessWidget {
+  const FestVolunteerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Volunteer',
+      home: const VolunteerScreen(),
+    );
+  }
+}
+
+class VolunteerScreen extends StatefulWidget {
+  const VolunteerScreen({super.key});
+
+  @override
+  State<VolunteerScreen> createState() => _VolunteerScreenState();
+}
+
+class _VolunteerScreenState extends State<VolunteerScreen> {
+
+  // Text Editing Controllers
+  final TextEditingController _nameController =
+      TextEditingController();
+
+  final TextEditingController _collegeController =
+      TextEditingController();
+
+  final TextEditingController _phoneController =
+      TextEditingController();
+
+  // Summary
+  String _summary = '';
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _collegeController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Volunteer Registration'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: Column(
+          children: [
+
+            const Icon(
+              Icons.volunteer_activism,
+              size: 70,
+              color: Colors.deepPurple,
+            ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              'Volunteer Details',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            // NAME FIELD
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                prefixIcon: Icon(Icons.person),
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // COLLEGE FIELD
+            TextField(
+              controller: _collegeController,
+              decoration: const InputDecoration(
+                labelText: 'College',
+                prefixIcon: Icon(Icons.school),
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // PHONE FIELD
+            TextField(
+              controller: _phoneController,
+              decoration: const InputDecoration(
+                labelText: 'Phone',
+                prefixIcon: Icon(Icons.phone),
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            // SHOW SUMMARY BUTTON
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _summary =
+                      '${_nameController.text} – '
+                      '${_collegeController.text} – '
+                      '${_phoneController.text}';
+                });
+              },
+
+              child: const Text('Show Summary'),
+            ),
+
+            const SizedBox(height: 20),
+
+            // DISPLAY SUMMARY
+            Text(
+              _summary,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
