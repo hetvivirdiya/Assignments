@@ -1,0 +1,199 @@
+3.<p>Ask the free version of ChatGPT to write a regular expression for a 10-digit Indian mobile number starting with 6, 7, 8 or 9. Use it in a `RegExp` inside the
+Phone validator, which returns 'Enter a valid 10-digit mobile number' when `hasMatch` is false. Test with made-up numbers: one starting with 9, one with 5, one with 9
+digits and one with 11 digits. Hint: Write the pattern as a raw string `r'^...$'`. Constraint: Never type a real person's number.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestFormsApp());
+}
+
+class FestFormsApp extends StatelessWidget {
+  const FestFormsApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: const LoginScreen(),
+    );
+  }
+}
+
+// LOGIN SCREEN
+class LoginScreen extends StatelessWidget {
+  const LoginScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Portal Login'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Center(
+        child: TextButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    const EventRegistrationScreen(),
+              ),
+            );
+          },
+          child: const Text('Register for an event'),
+        ),
+      ),
+    );
+  }
+}
+
+// REGISTRATION SCREEN
+class EventRegistrationScreen extends StatefulWidget {
+  const EventRegistrationScreen({super.key});
+
+  @override
+  State<EventRegistrationScreen> createState() =>
+      _EventRegistrationScreenState();
+}
+
+class _EventRegistrationScreenState
+    extends State<EventRegistrationScreen> {
+
+  final _formKey = GlobalKey<FormState>();
+
+  bool _registered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Event Registration'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: Form(
+          key: _formKey,
+          autovalidateMode:
+              AutovalidateMode.onUserInteraction,
+
+          child: Column(
+            children: [
+
+              // FULL NAME
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: 'Full name',
+                  prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+
+                validator: (value) {
+                  if (value == null ||
+                      value.trim().length < 3) {
+                    return 'Name must be at least 3 characters';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 20),
+
+              // EMAIL
+              TextFormField(
+                keyboardType: TextInputType.emailAddress,
+
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email),
+                  border: OutlineInputBorder(),
+                ),
+
+                validator: (value) {
+                  if (value == null) {
+                    return 'Enter a valid email';
+                  }
+
+                  int atIndex = value.indexOf('@');
+                  int dotIndex = value.lastIndexOf('.');
+
+                  if (atIndex == -1 ||
+                      dotIndex <= atIndex + 1 ||
+                      dotIndex == value.length - 1) {
+                    return 'Enter a valid email';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 20),
+
+              // PHONE VALIDATION
+              TextFormField(
+                keyboardType: TextInputType.phone,
+
+                decoration: const InputDecoration(
+                  labelText: 'Phone',
+                  prefixIcon: Icon(Icons.phone),
+                  border: OutlineInputBorder(),
+                ),
+
+                validator: (value) {
+                  final phoneRegex =
+                      RegExp(r'^[6-9][0-9]{9}$');
+
+                  if (value == null ||
+                      !phoneRegex.hasMatch(value)) {
+                    return 'Enter a valid 10-digit mobile number';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 20),
+
+              // REGISTER BUTTON
+              ElevatedButton(
+                onPressed: () {
+                  if (_formKey.currentState!.validate()) {
+                    setState(() {
+                      _registered = true;
+                    });
+                  } else {
+                    setState(() {
+                      _registered = false;
+                    });
+                  }
+                },
+
+                child: const Text('Register'),
+              ),
+
+              const SizedBox(height: 15),
+
+              if (_registered)
+                const Text(
+                  'Registration accepted',
+                  style: TextStyle(
+                    color: Colors.green,
+                    fontSize: 18,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
