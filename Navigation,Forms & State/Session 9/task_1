@@ -1,0 +1,80 @@
+1.<p>Create a Flutter project named 'fest_cart' for a fictional fest pass shop. Add the `provider` package (`flutter pub add provider`). Create
+`lib/models/fest_pass.dart` (name, price) and `lib/providers/cart_provider.dart` with `CartProvider extends ChangeNotifier`, an `items` getter and an `add` method 
+that calls `notifyListeners()`. Wrap the app in `ChangeNotifierProvider` and show 'Passes in cart: 0' on HomeScreen using `context.watch<CartProvider>()`.</p>
+
+lib/models/fest_pass.dart:--
+class FestPass {
+  final String name;
+  final int price;
+
+  FestPass({
+    required this.name,
+    required this.price,
+  });
+}
+
+lib/providers/cart_provider.dart:---
+import 'package:flutter/material.dart';
+import '../models/fest_pass.dart';
+
+class CartProvider extends ChangeNotifier {
+  final List<FestPass> _items = [];
+
+  List<FestPass> get items => List.unmodifiable(_items);
+
+  void add(FestPass pass) {
+    _items.add(pass);
+    notifyListeners();
+  }
+}
+
+lib/main.dart:---
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'providers/cart_provider.dart';
+
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (context) => CartProvider(),
+      child: const FestCartApp(),
+    ),
+  );
+}
+
+class FestCartApp extends StatelessWidget {
+  const FestCartApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Cart',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Fest Pass Shop')),
+      body: Center(
+        child: Text(
+          'Passes in cart: ${cart.items.length}',
+          style: const TextStyle(fontSize: 22),
+        ),
+      ),
+    );
+  }
+}
