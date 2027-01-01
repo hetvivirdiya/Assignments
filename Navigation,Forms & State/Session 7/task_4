@@ -1,0 +1,301 @@
+4.<p>Finish 'fest_volunteer' with a 'Clear' OutlinedButton that calls `.clear()` on all three controllers, removes the summary and moves focus back to the Name field.
+'Show Summary' must say 'Please fill all three fields' when any controller's trimmed text is empty. Test with all filled, College empty, all empty, then Clear, and 
+submit the folder. Constraint: Check with `controller.text.trim().isEmpty`; do not use a Form validator.</p>
+
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const FestVolunteerApp());
+}
+
+class FestVolunteerApp extends StatelessWidget {
+  const FestVolunteerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Fest Volunteer',
+      theme: ThemeData(
+        primarySwatch: Colors.deepPurple,
+      ),
+      home: const VolunteerScreen(),
+    );
+  }
+}
+
+class VolunteerScreen extends StatefulWidget {
+  const VolunteerScreen({super.key});
+
+  @override
+  State<VolunteerScreen> createState() => _VolunteerScreenState();
+}
+
+class _VolunteerScreenState extends State<VolunteerScreen> {
+
+  // TEXT EDITING CONTROLLERS
+  final TextEditingController _nameController =
+      TextEditingController();
+
+  final TextEditingController _collegeController =
+      TextEditingController();
+
+  final TextEditingController _phoneController =
+      TextEditingController();
+
+  // FOCUS NODES
+  final FocusNode _nameFocus = FocusNode();
+
+  final FocusNode _collegeFocus = FocusNode();
+
+  final FocusNode _phoneFocus = FocusNode();
+
+  // SUMMARY AND MESSAGE
+  String _summary = '';
+
+  String _message = '';
+
+  bool _showResult = false;
+
+  // SHOW SUMMARY METHOD
+  void _showSummary() {
+
+    // CHECK EMPTY FIELDS
+    if (_nameController.text.trim().isEmpty ||
+        _collegeController.text.trim().isEmpty ||
+        _phoneController.text.trim().isEmpty) {
+
+      setState(() {
+        _message = 'Please fill all three fields';
+        _summary = '';
+        _showResult = true;
+      });
+
+      return;
+    }
+
+    // DISPLAY SUMMARY
+    setState(() {
+      _summary =
+          '${_nameController.text.trim()} – '
+          '${_collegeController.text.trim()} – '
+          '${_phoneController.text.trim()}';
+
+      _message = '';
+      _showResult = true;
+    });
+  }
+
+  // CLEAR METHOD
+  void _clearForm() {
+
+    // CLEAR ALL CONTROLLERS
+    _nameController.clear();
+
+    _collegeController.clear();
+
+    _phoneController.clear();
+
+    // REMOVE SUMMARY AND MESSAGE
+    setState(() {
+      _summary = '';
+      _message = '';
+      _showResult = false;
+    });
+
+    // MOVE FOCUS TO NAME
+    _nameFocus.requestFocus();
+  }
+
+  @override
+  void dispose() {
+
+    // DISPOSE CONTROLLERS
+    _nameController.dispose();
+
+    _collegeController.dispose();
+
+    _phoneController.dispose();
+
+    // DISPOSE FOCUS NODES
+    _nameFocus.dispose();
+
+    _collegeFocus.dispose();
+
+    _phoneFocus.dispose();
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fest Volunteer Registration'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+
+              // ICON
+              const Icon(
+                Icons.volunteer_activism,
+                size: 70,
+                color: Colors.deepPurple,
+              ),
+
+              const SizedBox(height: 15),
+
+              // HEADING
+              const Text(
+                'Volunteer Details',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // NAME FIELD
+              TextField(
+                controller: _nameController,
+
+                focusNode: _nameFocus,
+
+                keyboardType: TextInputType.name,
+
+                textCapitalization:
+                    TextCapitalization.words,
+
+                textInputAction: TextInputAction.next,
+
+                onSubmitted: (_) {
+                  _collegeFocus.requestFocus();
+                },
+
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // COLLEGE FIELD
+              TextField(
+                controller: _collegeController,
+
+                focusNode: _collegeFocus,
+
+                keyboardType: TextInputType.text,
+
+                textInputAction: TextInputAction.next,
+
+                onSubmitted: (_) {
+                  _phoneFocus.requestFocus();
+                },
+
+                decoration: const InputDecoration(
+                  labelText: 'College',
+                  prefixIcon: Icon(Icons.school),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // PHONE FIELD
+              TextField(
+                controller: _phoneController,
+
+                focusNode: _phoneFocus,
+
+                keyboardType: TextInputType.phone,
+
+                textInputAction: TextInputAction.done,
+
+                onSubmitted: (_) {
+                  FocusScope.of(context).unfocus();
+
+                  _showSummary();
+                },
+
+                decoration: const InputDecoration(
+                  labelText: 'Phone',
+                  prefixIcon: Icon(Icons.phone),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // SHOW SUMMARY BUTTON
+              SizedBox(
+                width: double.infinity,
+
+                child: ElevatedButton(
+                  onPressed: _showSummary,
+
+                  child: const Text('Show Summary'),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // CLEAR BUTTON
+              SizedBox(
+                width: double.infinity,
+
+                child: OutlinedButton(
+                  onPressed: _clearForm,
+
+                  child: const Text('Clear'),
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // ERROR MESSAGE
+              if (_showResult && _message.isNotEmpty)
+                Text(
+                  _message,
+
+                  textAlign: TextAlign.center,
+
+                  style: const TextStyle(
+                    fontSize: 17,
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+              // SUMMARY MESSAGE
+              if (_showResult && _summary.isNotEmpty)
+                Text(
+                  _summary,
+
+                  textAlign: TextAlign.center,
+
+                  style: const TextStyle(
+                    fontSize: 17,
+                    color: Colors.green,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
